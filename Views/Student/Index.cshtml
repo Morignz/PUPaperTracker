@@ -1,0 +1,62 @@
+@model List<Proposal>
+@{
+    ViewData["Title"] = "Student Portal";
+    var me = User.GetUserId();
+}
+<h2>Student Portal</h2>
+<div class="my-3">
+    <a class="btn btn-primary" asp-action="Submit">Submit new proposal</a>
+    <a class="btn btn-outline-primary" asp-action="TitleCheck">Title uniqueness check</a>
+    <a class="btn btn-outline-primary" asp-action="Repository">Search repository</a>
+</div>
+
+<h4>My proposals</h4>
+@if (!Model.Any())
+{
+    <p class="text-muted">You have not submitted any proposal yet.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>ID numbers</th><th>Authors</th><th>Title</th><th>Submitted</th><th>Similarity checks</th>
+                    <th>Status</th><th>Adviser / Panelist</th><th>Adviser response</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    <tr>
+                        <td><partial name="_AuthorIds" model="p" /></td>
+                        <td><partial name="_AuthorNames" model="p" /></td>
+                        <td>@p.Title</td>
+                        <td class="text-nowrap">@p.SubmittedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td><partial name="_SimilarityBadges" model="p" /></td>
+                        <td><partial name="_StatusBadge" model="p.Status" /></td>
+                        <td>@p.Faculty?.FullName</td>
+                        <td>@p.AdviserStatus</td>
+                        <td class="text-nowrap">
+                            @if (p.CanBeRevised && p.StudentId == me)
+                            {
+                                <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@p.Id">Edit and resubmit</a>
+                            }
+                            else
+                            {
+                                <a class="btn btn-outline-primary btn-sm" asp-action="Result" asp-route-id="@p.Id">View</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@if (TempData["ClearDraftKey"] is string draftKey)
+{
+    <script>
+        try { localStorage.removeItem('@(draftKey)'); } catch (e) { }
+    </script>
+}

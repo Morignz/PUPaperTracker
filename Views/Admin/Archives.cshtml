@@ -1,0 +1,62 @@
+@model List<ArchivePaper>
+@{ ViewData["Title"] = "Historical Archive"; }
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Historical Archive</h2>
+    <div>
+        <a class="btn btn-outline-secondary" asp-action="DeletedArchives">Deleted titles (@ViewBag.DeletedCount)</a>
+        <a class="btn btn-primary" asp-action="AddArchive">Add paper</a>
+    </div>
+</div>
+<p class="text-muted">
+    Papers you upload and research titles approved by advisers (added automatically).
+    Everything here appears in the repository and is used in similarity checks.
+</p>
+
+@if (!Model.Any())
+{
+    <p class="text-muted">The archive is empty. Add past papers so new proposals can be compared against them.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Title</th><th>Authors</th><th>Year</th><th>Source</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var a in Model)
+                {
+                    <tr>
+                        <td>
+                            @a.Title
+                            @if (string.IsNullOrEmpty(a.FileName))
+                            {
+                                <span class="badge bg-secondary">sample</span>
+                            }
+                        </td>
+                        <td>@a.Authors</td>
+                        <td>@a.Year</td>
+                        <td>
+                            @if (a.ProposalId != null)
+                            {
+                                <span class="badge bg-primary">Approved title</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Uploaded</span>
+                            }
+                        </td>
+                        <td class="text-nowrap">
+                            @if (!string.IsNullOrEmpty(a.FileName))
+                            {
+                                <a class="btn btn-outline-primary btn-sm" href="~/uploads/@a.FileName" target="_blank">Open PDF</a>
+                            }
+                            <form asp-action="DeleteArchive" asp-route-id="@a.Id" method="post" class="d-inline"
+                                  onsubmit="return confirm('Move this title to Deleted titles? It will leave the repository and the similarity checks. If it is an approved title, the proposal of the student is hidden too. You can restore it later.');">
+                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

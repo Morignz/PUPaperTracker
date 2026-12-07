@@ -1,0 +1,2 @@
+@model Proposal
+@(string.Join(", ", Model.GetAuthors().Select(a => $"{a.IdNumber} - {a.FullName}")))

@@ -1,0 +1,32 @@
+@model TitleCheckViewModel
+<h2>Title Uniqueness Check</h2>
+<p class="text-muted mt-2">
+    Type a title to see how close it is to the titles in the historical archive.
+    Capital letters, typos and swapped letters are tolerated, so "MoBilE adn WbE BasdE" is read as "mobile and web based".
+</p>
+<form asp-action="TitleCheck" method="post">
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" />
+        <span asp-validation-for="Title" class="text-danger"></span>
+    </div>
+    <button type="submit" class="btn btn-primary">Check title</button>
+</form>
+
+@if (Model.Matches != null)
+{
+    var highest = Model.Matches.Any() ? Model.Matches.Max(m => m.TitlePercent) : 0;
+    <hr />
+    @if (highest > Model.Threshold)
+    {
+        <div class="alert alert-danger">
+            The closest title is @(highest)% similar, above the @(Model.Threshold)% maximum allowed for titles.
+            A proposal with this title would be flagged for manual evaluation by the adviser.
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-success">This title is within the @(Model.Threshold)% limit (closest match: @(highest)%).</div>
+    }
+    <partial name="_TitleMatches" model="Model.Matches" />
+}

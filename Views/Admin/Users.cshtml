@@ -1,0 +1,30 @@
+@model List<User>
+@{
+    ViewData["Title"] = "Users";
+    var students = Model.Where(u => u.Role == UserRole.Student).ToList();
+    var advisers = Model.Where(u => u.Role == UserRole.Faculty).ToList();
+    var admins = Model.Where(u => u.Role == UserRole.Admin).ToList();
+}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>User Accounts</h2>
+    <div>
+        <a class="btn btn-outline-secondary" asp-action="DeletedUsers">Deleted users (@ViewBag.DeletedCount)</a>
+        <a class="btn btn-primary" asp-action="CreateUser">Create user</a>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <span class="text-muted">Jump to:</span>
+    <a class="btn btn-outline-primary btn-sm" href="#students">Students (@students.Count)</a>
+    <a class="btn btn-outline-primary btn-sm" href="#advisers">Advisers / Panelists (@advisers.Count)</a>
+    <a class="btn btn-outline-primary btn-sm" href="#admins">Admins (@admins.Count)</a>
+</div>
+
+<h4 id="students" class="mt-4">Students (@students.Count)</h4>
+<partial name="_UserTable" model="students" />
+
+<h4 id="advisers" class="mt-5">Advisers / Panelists (@advisers.Count)</h4>
+<partial name="_UserTable" model="advisers" />
+
+<h4 id="admins" class="mt-5">Admins (@admins.Count)</h4>
+<partial name="_UserTable" model="admins" />

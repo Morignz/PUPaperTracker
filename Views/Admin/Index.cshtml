@@ -1,0 +1,19 @@
+@{
+    ViewData["Title"] = "Admin Home";
+    var limits = (AppSetting)ViewBag.Limits;
+}
+<h2>Department Admin</h2>
+<div class="row g-3 my-3">
+    <div class="col-md-3"><div class="card text-center"><div class="card-body"><h3>@ViewBag.Students</h3>Students</div></div></div>
+    <div class="col-md-3"><div class="card text-center"><div class="card-body"><h3>@ViewBag.Faculty</h3>Faculty</div></div></div>
+    <div class="col-md-3"><div class="card text-center"><div class="card-body"><h3>@ViewBag.Archives</h3>Archived papers</div></div></div>
+    <div class="col-md-3"><div class="card text-center"><div class="card-body"><h3>@ViewBag.Proposals</h3>Proposals</div></div></div>
+</div>
+<p>
+    Maximum allowed similarity: research title <strong>@(limits.TitleThreshold)%</strong>,
+    abstract <strong>@(limits.AbstractThreshold)%</strong>, full manuscript (PDF) <strong>@(limits.PdfThreshold)%</strong>.
+    Anything above a limit is flagged for manual examination by the adviser.
+</p>
+<a class="btn btn-primary" asp-action="Users">Manage users</a>
+<a class="btn btn-primary" asp-action="Archives">Manage archive</a>
+<a class="btn btn-primary" asp-action="Settings">Change similarity limits</a>

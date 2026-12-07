@@ -1,0 +1,40 @@
+@model List<User>
+@{ ViewData["Title"] = "Deleted Users"; }
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Deleted Users</h2>
+    <a class="btn btn-outline-secondary" asp-action="Users">Back to users</a>
+</div>
+<p class="text-muted">
+    Deleted accounts cannot log in, but nothing is lost. <strong>Restore</strong> brings the account back with the same ID number and password.
+    <strong>Delete permanently</strong> removes the account and the student's proposals for good.
+</p>
+@if (!Model.Any())
+{
+    <p class="text-muted">No deleted users.</p>
+}
+else
+{
+    <table class="table align-middle">
+        <thead><tr><th>ID number</th><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var u in Model)
+            {
+                <tr>
+                    <td>@u.IdNumber</td>
+                    <td>@u.FullName</td>
+                    <td>@u.Email</td>
+                    <td>@u.Role</td>
+                    <td class="text-nowrap">
+                        <form asp-action="RestoreUser" asp-route-id="@u.Id" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-success btn-sm">Restore</button>
+                        </form>
+                        <form asp-action="DeleteUserPermanently" asp-route-id="@u.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Permanently delete this account and its proposals? This cannot be undone.');">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete permanently</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

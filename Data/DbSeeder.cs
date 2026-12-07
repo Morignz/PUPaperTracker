@@ -1,0 +1,76 @@
+using PUPaperTracker.Helpers;
+using PUPaperTracker.Models;
+
+namespace PUPaperTracker.Data;
+
+public static class DbSeeder
+{
+    // Nothing is kept between runs: PDFs uploaded in the last run are removed, like the data
+    public static void ClearUploads(string webRootPath)
+    {
+        var folder = Path.Combine(webRootPath, "uploads");
+        if (!Directory.Exists(folder)) return;
+
+        foreach (var file in Directory.GetFiles(folder, "*.pdf"))
+            File.Delete(file);
+    }
+
+    public static void Seed(AppDbContext db)
+    {
+        db.Database.EnsureCreated();   // prepares the in-memory store
+
+        if (!db.Settings.Any())
+            db.Settings.Add(new AppSetting { TitleThreshold = 45, AbstractThreshold = 45, PdfThreshold = 30 });
+
+        if (!db.Users.Any())
+        {
+            db.Users.Add(new User
+            {
+                FullName = "Department Admin",
+                IdNumber = "ADMIN001",
+                Email = "admin@pup.edu.ph",
+                PasswordHash = PasswordHelper.Hash("Admin@123"),
+                MustChangePassword = true,
+                Role = UserRole.Admin
+            });
+            db.Users.Add(new User
+            {
+                FullName = "Sample Faculty Adviser",
+                IdNumber = "FAC001",
+                Email = "faculty@pup.edu.ph",
+                PasswordHash = PasswordHelper.Hash("Faculty@123"),
+                MustChangePassword = true,
+                Role = UserRole.Faculty
+            });
+
+        }
+
+        // Sample entries so the repository is not empty on a fresh install.
+        // The admin can delete them from Admin > Archives.
+        if (!db.ArchivePapers.Any())
+        {
+            db.ArchivePapers.AddRange(
+                Sample("Web-Based Enrollment System with SMS Notification for a Public Senior High School", 2022,
+                    "This study developed a web-based enrollment system that lets senior high school students register online and receive SMS notifications about their enrollment status. The system reduces long queues, lowers encoding errors, and gives the registrar a dashboard for monitoring enrollees per strand.",
+                    "The researchers used the Agile development method and surveyed teachers, registrar staff and students to gather requirements. The system was tested for functionality and usability, and respondents rated it highly in speed, accuracy and ease of use compared with the manual enrollment process."),
+                Sample("Mobile Application for Real-Time Jeepney Route Tracking in Metro Manila", 2023,
+                    "This capstone presents a mobile application that shows commuters the live location of jeepneys and the routes they travel across Metro Manila. Drivers share their position through a lightweight tracker, and commuters can search a destination to see which routes and stops to take.",
+                    "The application was built with a cross-platform framework and a cloud database for location updates. Field testing with commuters and drivers showed that the estimated arrival times were close to the actual arrival times, and most users said it helped them plan their trips better."),
+                Sample("Inventory and Sales Monitoring System for Small Retail Stores Using Barcode Scanning", 2021,
+                    "This project designed an inventory and sales monitoring system for small retail stores. Store owners scan product barcodes to record stock and sales, and the system produces daily reports, low stock alerts and a summary of the best selling items.",
+                    "The system was developed using the waterfall model and evaluated by store owners and cashiers. The results showed that barcode scanning shortened transaction time and reduced counting mistakes during stock checks."));
+        }
+
+        db.SaveChanges();
+    }
+
+    private static ArchivePaper Sample(string title, int year, string abstractText, string body) => new()
+    {
+        Title = title,
+        Authors = "Sample Author A., Sample Author B. (sample data)",
+        Year = year,
+        Abstract = abstractText,
+        FileName = "",
+        ExtractedText = abstractText + " " + body
+    };
+}

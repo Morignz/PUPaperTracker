@@ -1,0 +1,76 @@
+@model Proposal
+@{ ViewData["Title"] = "Review Proposal"; }
+<h2>@Model.Title</h2>
+<p class="text-muted mt-2">Authors: <partial name="_Authors" model="Model" /><br />Submitted on @Model.SubmittedAt.ToString("yyyy-MM-dd HH:mm")</p>
+<p><partial name="_StatusBadge" model="Model.Status" /></p>
+
+@if (!string.IsNullOrWhiteSpace(Model.Abstract))
+{
+    <h5>Abstract</h5>
+    <p>@Model.Abstract</p>
+}
+
+<p><a class="btn btn-outline-primary btn-sm" href="~/uploads/@Model.FileName" target="_blank">Open PDF</a></p>
+
+<h5>Similarity checks</h5>
+<partial name="_SimilarityTable" model="Model" />
+<partial name="_Matches" model="Model.Matches" />
+
+<hr />
+@if (Model.AdviserStatus == RequestStatus.Pending)
+{
+    <h5>Advisership request</h5>
+    <p>@Model.Student?.FullName chose you as adviser / panelist. Accept to review and decide on this proposal, or reject so the student can pick someone else.</p>
+    <form asp-action="Respond" method="post" class="d-inline">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <button type="submit" name="accept" value="true" class="btn btn-success">Accept advisership</button>
+        <button type="submit" name="accept" value="false" class="btn btn-danger">Reject</button>
+    </form>
+    <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
+}
+else if (Model.Status == ProposalStatus.Approved)
+{
+    <div class="alert alert-success">
+        <strong>Approved and locked.</strong> This title is final: it cannot be edited or sent for revision, and it is in the historical archive and the capstone repository.
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Model.ExaminationFinding))
+    {
+        <p><strong>Your finding:</strong> @Model.ExaminationFinding</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.FacultyComment))
+    {
+        <p><strong>Your comment:</strong> @Model.FacultyComment</p>
+    }
+    <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
+}
+else
+{
+    <h5>Your decision</h5>
+    <form asp-action="Review" asp-route-id="@Model.Id" method="post">
+        @if (Model.IsFlagged)
+        {
+            <div class="mb-3">
+                <label class="form-label" for="finding">Finding after manual examination</label>
+                <select id="finding" name="finding" class="form-select" required>
+                    <option value="">-- Choose what the similarities are --</option>
+                    @foreach (var f in ExaminationFindings.All)
+                    {
+                        <option value="@f" selected="@(Model.ExaminationFinding == f)">@f</option>
+                    }
+                </select>
+                <div class="form-text">
+                    This proposal is flagged. Examine the similarities, then record whether they are common technical terms, standard academic expressions,
+                    properly cited material, or substantial copied content. A proposal with substantial copied content cannot be approved.
+                </div>
+            </div>
+        }
+        <div class="mb-3">
+            <label class="form-label" for="comment">Comment for the student</label>
+            <textarea id="comment" name="comment" class="form-control" rows="4"></textarea>
+        </div>
+        <button type="submit" name="decision" value="approve" class="btn btn-success"
+                onclick="return confirm('Are you sure you want to approve this research title? Once approved it is final, cannot be edited or sent for revision, and it will be added to the historical archive and the capstone repository.');">Approve</button>
+        <button type="submit" name="decision" value="revise" class="btn btn-warning">Request revision</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Back</a>
+    </form>
+}

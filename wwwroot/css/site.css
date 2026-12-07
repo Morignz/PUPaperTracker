@@ -1,0 +1,111 @@
+/* PUP colors
+   Maroon: hue 0, saturation 100%, brightness 50%   -> #800000
+   Gold:   hue 52, saturation 100%, brightness 100% -> #FFDD00 */
+:root {
+    --pup-maroon: #800000;
+    --pup-maroon-dark: #5c0000;
+    --pup-gold: #ffdd00;
+
+    --bs-primary: #800000;
+    --bs-primary-rgb: 128, 0, 0;
+    --bs-link-color: #800000;
+    --bs-link-color-rgb: 128, 0, 0;
+    --bs-link-hover-color: #5c0000;
+    --bs-link-hover-color-rgb: 92, 0, 0;
+    --bs-warning: #ffdd00;
+    --bs-warning-rgb: 255, 221, 0;
+}
+
+body { background-color: #faf6ef; }
+
+/* header */
+.pup-navbar {
+    background: linear-gradient(90deg, var(--pup-maroon), var(--pup-maroon-dark));
+    border-bottom: 4px solid var(--pup-gold);
+}
+.pup-navbar .navbar-brand { color: var(--pup-gold); font-weight: 700; letter-spacing: 0.5px; }
+.pup-navbar .nav-link { color: rgba(255, 255, 255, 0.88); }
+.pup-navbar .nav-link:hover, .pup-navbar .nav-link:focus { color: var(--pup-gold); }
+.pup-navbar .navbar-text { color: #fff; }
+.pup-navbar .navbar-toggler { border-color: var(--pup-gold); }
+.badge-gold { background-color: var(--pup-gold); color: #4d0000; }
+
+/* footer */
+.pup-footer {
+    background-color: var(--pup-maroon);
+    border-top: 4px solid var(--pup-gold);
+    color: #fff;
+    font-size: 0.9rem;
+}
+
+/* landing page */
+.pup-hero {
+    background: linear-gradient(135deg, var(--pup-maroon), var(--pup-maroon-dark));
+    border-bottom: 6px solid var(--pup-gold);
+    border-radius: 0.5rem;
+    color: #fff;
+    padding: 4rem 1.5rem;
+}
+
+/* headings, cards, forms */
+main h2 { color: var(--pup-maroon); padding-bottom: 0.35rem; border-bottom: 3px solid var(--pup-gold); }
+main h4, main h5 { color: var(--pup-maroon); }
+.card { border-top: 3px solid var(--pup-gold); }
+.card-title { color: var(--pup-maroon); }
+.form-control:focus, .form-select:focus {
+    border-color: var(--pup-maroon);
+    box-shadow: 0 0 0 0.25rem rgba(128, 0, 0, 0.15);
+}
+
+/* buttons */
+.btn-primary {
+    --bs-btn-bg: #800000;
+    --bs-btn-border-color: #800000;
+    --bs-btn-hover-bg: #5c0000;
+    --bs-btn-hover-border-color: #5c0000;
+    --bs-btn-active-bg: #4d0000;
+    --bs-btn-active-border-color: #4d0000;
+    --bs-btn-disabled-bg: #800000;
+    --bs-btn-disabled-border-color: #800000;
+    --bs-btn-focus-shadow-rgb: 128, 0, 0;
+}
+.btn-outline-primary {
+    --bs-btn-color: #800000;
+    --bs-btn-border-color: #800000;
+    --bs-btn-hover-bg: #800000;
+    --bs-btn-hover-border-color: #800000;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: #800000;
+    --bs-btn-active-border-color: #800000;
+    --bs-btn-active-color: #fff;
+    --bs-btn-disabled-color: #800000;
+    --bs-btn-disabled-border-color: #800000;
+    --bs-btn-focus-shadow-rgb: 128, 0, 0;
+}
+.btn-warning, .btn-gold {
+    --bs-btn-color: #4d0000;
+    --bs-btn-bg: #ffdd00;
+    --bs-btn-border-color: #ffdd00;
+    --bs-btn-hover-color: #4d0000;
+    --bs-btn-hover-bg: #e6c700;
+    --bs-btn-hover-border-color: #e6c700;
+    --bs-btn-active-color: #4d0000;
+    --bs-btn-active-bg: #ccb000;
+    --bs-btn-active-border-color: #ccb000;
+    --bs-btn-focus-shadow-rgb: 255, 221, 0;
+}
+
+/* tables: maroon header with a gold line, roomier cells */
+.table > thead > tr > th {
+    background-color: var(--pup-maroon);
+    border-bottom: 3px solid var(--pup-gold);
+    color: #fff;
+}
+.table > :not(caption) > * > * { padding: 0.85rem 1.25rem; }
+
+/* one author per line, so IDs and names line up row by row */
+.author-line { white-space: nowrap; }
+
+/* user tables: the same column widths in every section, so the buttons line up */
+.user-table { min-width: 860px; table-layout: fixed; width: 100%; }
+.user-table th, .user-table td { overflow-wrap: anywhere; }

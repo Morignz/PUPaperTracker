@@ -1,0 +1,45 @@
+@model List<Proposal>
+@{ ViewData["Title"] = "Faculty Dashboard"; }
+<h2>Faculty Dashboard</h2>
+<p class="text-muted mt-2">
+    Proposals that students sent to you. Proposals marked <span class="badge bg-danger">Flagged</span> went above a similarity limit
+    and need your manual examination.
+</p>
+
+@if (!Model.Any())
+{
+    <p class="text-muted">No proposals have been sent to you yet.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th>ID numbers</th><th>Authors</th><th>Title</th><th>Submitted</th><th>Similarity checks</th>
+                    <th>Status</th><th>Your response</th><th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    <tr>
+                        <td><partial name="_AuthorIds" model="p" /></td>
+                        <td><partial name="_AuthorNames" model="p" /></td>
+                        <td>@p.Title</td>
+                        <td class="text-nowrap">@p.SubmittedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td><partial name="_SimilarityBadges" model="p" /></td>
+                        <td><partial name="_StatusBadge" model="p.Status" /></td>
+                        <td>@p.AdviserStatus</td>
+                        <td>
+                            @if (p.AdviserStatus != RequestStatus.Rejected)
+                            {
+                                <a class="btn btn-outline-primary btn-sm" asp-action="Review" asp-route-id="@p.Id">Open</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

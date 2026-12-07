@@ -1,0 +1,12 @@
+@model ProposalStatus
+@{
+    var (css, label) = Model switch
+    {
+        ProposalStatus.Passed => ("success", "Passed similarity checks"),
+        ProposalStatus.Flagged => ("danger", "Flagged - manual evaluation"),
+        ProposalStatus.Approved => ("primary", "Approved by adviser"),
+        ProposalStatus.Resubmitted => ("info text-dark", "Resubmitted - waiting for adviser"),
+        _ => ("warning text-dark", "Revision requested by adviser")
+    };
+}
+<span class="badge bg-@css">@label</span>

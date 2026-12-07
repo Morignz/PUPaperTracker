@@ -1,0 +1,5 @@
+@model Proposal
+@foreach (var a in Model.GetAuthors())
+{
+    <div class="author-line">@a.IdNumber</div>
+}

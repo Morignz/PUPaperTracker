@@ -1,0 +1,12 @@
+﻿@{ ViewData["Title"] = "Welcome"; }
+<div class="pup-hero text-center">
+    <h1 class="display-5 fw-bold">PUPaperTracker</h1>
+    <p class="lead mx-auto" style="max-width: 640px;">
+        Upload your research proposal as a PDF. It is compared with past and approved papers, and you get a similarity percentage
+        so duplicate topics are caught early.
+    </p>
+    <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
+        <a class="btn btn-gold btn-lg px-4" asp-controller="Account" asp-action="Login">Login</a>
+        <a class="btn btn-outline-light btn-lg px-4" asp-controller="Guest" asp-action="Index">Guest mode</a>
+    </div>
+</div>

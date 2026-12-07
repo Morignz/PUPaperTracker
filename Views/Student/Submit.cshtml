@@ -1,0 +1,132 @@
+@model SubmitProposalViewModel
+@{
+    var editing = ViewBag.Editing as Proposal;
+    var isEdit = editing != null;
+    ViewData["Title"] = isEdit ? "Edit and Resubmit" : "Submit Proposal";
+    var faculty = (List<User>)ViewBag.Faculty;
+    var userId = User.GetUserId();
+    var draftKey = isEdit ? $"pupaper.editDraft.{userId}.{editing!.Id}" : $"pupaper.submitDraft.{userId}";
+    var adviserLocked = isEdit && editing!.AdviserStatus == RequestStatus.Accepted;
+    var adviserName = isEdit ? faculty.FirstOrDefault(f => f.Id == editing!.FacultyId)?.FullName : null;
+    var confirmText = isEdit
+        ? "Are you sure you want to submit this revised proposal? It will be checked again and, if it passes, sent back to your adviser."
+        : "Are you sure you want to submit this proposal? It will be checked for similarity right away.";
+}
+<h2>@(isEdit ? "Edit and Resubmit" : "Submit Proposal")</h2>
+
+@if (isEdit)
+{
+    <div class="alert alert-warning">
+        You are revising <strong>@editing!.Title</strong>. Change what you need, upload your revised PDF and submit again.
+        You can keep revising until your adviser approves the title.
+    </div>
+    @if (!string.IsNullOrWhiteSpace(editing.FacultyComment) || !string.IsNullOrWhiteSpace(editing.ExaminationFinding))
+    {
+        <div class="card border-warning mb-3">
+            <div class="card-body">
+                <h5 class="card-title">Comment from your adviser / panelist@(string.IsNullOrWhiteSpace(adviserName) ? "" : " (" + adviserName + ")")</h5>
+                @if (!string.IsNullOrWhiteSpace(editing.ExaminationFinding))
+                {
+                    <p class="mb-1"><strong>Finding after manual examination:</strong> @editing.ExaminationFinding</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(editing.FacultyComment))
+                {
+                    <p class="mb-0" style="white-space: pre-line;">@editing.FacultyComment</p>
+                }
+            </div>
+        </div>
+    }
+}
+else
+{
+    <p class="text-muted">
+        Upload a text-based PDF (max 20 MB). Your research title, abstract and full manuscript are checked separately against the approved and archived papers.
+        The proposal is sent <strong>only to the adviser / panelist you choose below</strong>. If a check goes above its limit, it is flagged for your adviser's manual examination.
+    </p>
+}
+@if (isEdit)
+{
+    <h5 class="mt-3">Result of the last check</h5>
+    <partial name="_SimilarityTable" model="editing" />
+    <partial name="_Matches" model="editing!.Matches" />
+}
+
+@if (!faculty.Any())
+{
+    <div class="alert alert-warning">No faculty adviser / panelist accounts exist yet. Ask the department admin to create one.</div>
+}
+
+<form asp-action="@(isEdit ? "Edit" : "Submit")" asp-route-id="@(isEdit ? editing!.Id : (int?)null)" method="post"
+      enctype="multipart/form-data" data-editing="@(isEdit ? "true" : "false")"
+      onsubmit="return pupConfirmSubmit(this, '@confirmText');">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" />
+        <span asp-validation-for="Title" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Abstract" class="form-label"></label>
+        <textarea asp-for="Abstract" class="form-control" rows="4"></textarea>
+    </div>
+    <div class="mb-3">
+        <label asp-for="CoAuthorIds" class="form-label"></label>
+        <div class="position-relative">
+            <input asp-for="CoAuthorIds" class="form-control text-uppercase" autocomplete="off" placeholder="e.g. 202609786MN0, 202609787MN0"
+                   oninput="this.value = this.value.toUpperCase()" />
+            <div id="coAuthorSuggestions" class="list-group position-absolute w-100 shadow-sm" style="z-index: 1000;"></div>
+        </div>
+        <div class="form-text">Optional. You are already listed as an author. Add your group mates' student ID numbers, separated by commas (up to 4). Start typing an ID and matching students appear: click one to add them.</div>
+        <span asp-validation-for="CoAuthorIds" class="text-danger"></span>
+    </div>
+    @if (adviserLocked)
+    {
+        <div class="mb-3">
+            <label class="form-label">Adviser / Panelist</label>
+            <input class="form-control" value="@(faculty.FirstOrDefault(f => f.Id == editing!.FacultyId)?.FullName)" disabled />
+            <div class="form-text">This adviser already accepted your proposal, so it goes back to the same adviser.</div>
+            <input type="hidden" asp-for="FacultyId" />
+        </div>
+    }
+    else
+    {
+        <div class="mb-3">
+            <label asp-for="FacultyId" class="form-label"></label>
+            <select asp-for="FacultyId" class="form-select">
+                <option value="0">-- Choose adviser / panelist --</option>
+                @foreach (var f in faculty)
+                {
+                    <option value="@f.Id">@f.FullName</option>
+                }
+            </select>
+            <span asp-validation-for="FacultyId" class="text-danger"></span>
+        </div>
+    }
+    <div class="mb-3">
+        <label asp-for="PdfFile" class="form-label">@(isEdit ? "Revised proposal (PDF)" : "Proposal (PDF)")</label>
+        <input asp-for="PdfFile" type="file" accept=".pdf" class="form-control" />
+        @if (isEdit)
+        {
+            <div class="form-text">Choose the revised PDF to replace the current file.</div>
+            <a class="btn btn-outline-primary btn-sm mt-1" href="~/uploads/@editing!.FileName" target="_blank">Open current PDF</a>
+        }
+        <span asp-validation-for="PdfFile" class="text-danger"></span>
+    </div>
+    <button type="submit" class="btn btn-primary">@(isEdit ? "Resubmit for checking" : "Upload and check")</button>
+    @if (isEdit)
+    {
+        <a class="btn btn-outline-secondary" asp-action="Result" asp-route-id="@editing!.Id">Cancel</a>
+    }
+</form>
+
+@if (isEdit)
+{
+    <form asp-action="DeleteDraft" asp-route-id="@editing!.Id" method="post" class="mt-4"
+          onsubmit="return confirm('Delete this draft permanently? Your uploaded PDF and its results will be removed. This cannot be undone.');">
+        <button type="submit" class="btn btn-outline-danger btn-sm">Delete this draft</button>
+    </form>
+}
+
+@section Scripts {
+    <partial name="_SubmitScripts" model="draftKey" />
+}
