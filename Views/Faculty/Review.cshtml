@@ -10,7 +10,7 @@
     <p>@Model.Abstract</p>
 }
 
-<p><a class="btn btn-outline-primary btn-sm" href="~/uploads/@Model.FileName" target="_blank">Open document</a></p>
+<p><a class="btn btn-outline-primary btn-sm" asp-controller="Document" asp-action="Download" asp-route-file="@Model.FileName" target="_blank" rel="noopener">Open document</a></p>
 
 <h5>Similarity checks</h5>
 <partial name="_SimilarityTable" model="Model" />

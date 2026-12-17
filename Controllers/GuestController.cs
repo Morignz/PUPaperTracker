@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using PUPaperTracker.Models;
 using PUPaperTracker.Services;
 
 namespace PUPaperTracker.Controllers;
@@ -11,9 +12,17 @@ public class GuestController : Controller
 
     public GuestController(RepositoryService repo) => _repo = repo;
 
-    public async Task<IActionResult> Index(string? q)
+    public async Task<IActionResult> Index(string? q, string? source, int? yearFrom, int? yearTo)
     {
-        ViewBag.Query = q;
-        return View(await _repo.SearchAsync(q));
+        var sourceValue = source?.ToLowerInvariant();
+        var page = new RepositoryPageViewModel
+        {
+            Query = q,
+            Source = sourceValue is "archive" or "approved" ? sourceValue : "all",
+            YearFrom = yearFrom is >= 1900 and <= 2100 ? yearFrom : null,
+            YearTo = yearTo is >= 1900 and <= 2100 ? yearTo : null,
+            IsGuest = true
+        };
+        return View(await _repo.SearchPageAsync(page));
     }
 }

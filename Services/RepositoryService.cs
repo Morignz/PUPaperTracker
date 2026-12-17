@@ -49,6 +49,35 @@ public class RepositoryService
         }).ToList();
     }
 
+    // V2 page state: keeps the typo-tolerant search and adds filters / designed result states.
+    public async Task<RepositoryPageViewModel> SearchPageAsync(RepositoryPageViewModel page)
+    {
+        try
+        {
+            page.HasAnyPapers = await _db.ArchivePapers.AsNoTracking().AnyAsync(a => !a.IsDeleted);
+            var items = await SearchAsync(page.Query);
+
+            if (page.Source == "archive")
+                items = items.Where(i => i.Source == "Archive").ToList();
+            else if (page.Source == "approved")
+                items = items.Where(i => i.Source == "Approved proposal").ToList();
+
+            if (page.YearFrom.HasValue)
+                items = items.Where(i => i.Year >= page.YearFrom.Value).ToList();
+            if (page.YearTo.HasValue)
+                items = items.Where(i => i.Year <= page.YearTo.Value).ToList();
+
+            page.Items = items;
+        }
+        catch (Exception)
+        {
+            // A failed search must show the designed error state instead of taking the page down.
+            page.Items = new List<RepositoryItem>();
+            page.Error = "The repository could not be loaded. Please try again.";
+        }
+        return page;
+    }
+
     public Task<ArchivePaper?> FindAsync(int id) => _db.ArchivePapers.AsNoTracking()
         .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);
 

@@ -1,3 +1,39 @@
 @model List<RepositoryItem>
 @{ ViewData["Title"] = "Capstone Repository"; }
-<partial name="_Repository" model="Model" />
+<h2>Capstone Repository</h2>
+<p class="text-muted mt-2">Past papers added by the department admin and research titles approved by advisers.</p>
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-8">
+        <input name="q" value="@ViewBag.Query" class="form-control" placeholder="Search title, author, abstract or year (typos are fine)" />
+    </div>
+    <div class="col-auto"><button class="btn btn-primary" type="submit">Search</button></div>
+</form>
+
+@if (!Model.Any())
+{
+    <p class="text-muted">No papers found.</p>
+}
+else
+{
+    foreach (var item in Model)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title">@item.Title</h5>
+                <h6 class="card-subtitle mb-2 text-muted">
+                    @item.Authors &middot; @item.Year
+                    <span class="badge @(item.Source == "Archive" ? "bg-secondary" : "bg-primary") ms-1">@item.Source</span>
+                </h6>
+                <p class="card-text">@item.Abstract</p>
+                @if (string.IsNullOrEmpty(item.FileName))
+                {
+                    <span class="text-muted">Sample entry - no PDF attached</span>
+                }
+                else
+                {
+                    <a class="btn btn-outline-primary btn-sm" asp-controller="Document" asp-action="Download" asp-route-file="@item.FileName" target="_blank" rel="noopener">Open PDF</a>
+                }
+            </div>
+        </div>
+    }
+}

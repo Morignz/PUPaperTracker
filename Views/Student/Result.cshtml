@@ -23,7 +23,7 @@
     <div class="alert alert-info">Your revised proposal was checked again and sent back to your adviser for review.</div>
 }
 
-@if (Model.CanBeRevised && Model.StudentId == User.GetUserId())
+@if (ViewBag.CanEdit == true)
 {
     <p><a class="btn btn-warning" asp-action="Edit" asp-route-id="@Model.Id">Edit and resubmit</a></p>
 }
@@ -52,7 +52,7 @@
 <partial name="_Matches" model="Model.Matches" />
 
 <a class="btn btn-outline-secondary" asp-action="Index">Back to portal</a>
-<a class="btn btn-outline-primary" href="~/uploads/@Model.FileName" target="_blank">Open my document</a>
+<a class="btn btn-outline-primary" asp-controller="Document" asp-action="Download" asp-route-file="@Model.FileName" target="_blank" rel="noopener">Open my document</a>
 
 @if (TempData["ClearDraftKey"] is string draftKey)
 {

@@ -97,6 +97,79 @@
         });
     }
 
+    if (menuButton && menuPanel) {
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !menuPanel.hidden) {
+                menuPanel.hidden = true;
+                menuButton.setAttribute('aria-expanded', 'false');
+                menuButton.focus();
+            }
+        });
+    }
+
+    // ---------- Submit capacity: refresh when the exact member set changes ----------
+    var capacityPanel = document.querySelector('[data-capacity-panel]');
+    if (capacityPanel) {
+        var capacityForm = document.querySelector('[data-capacity-form]');
+        var memberIds = capacityForm && capacityForm.querySelector('[data-selected-member-ids]');
+        var capacityUrl = capacityPanel.getAttribute('data-capacity-url');
+        var isEdit = capacityPanel.getAttribute('data-is-edit') === 'true';
+        var capacitySequence = 0;
+
+        var applyCapacity = function (data) {
+            var count = Number(data.count) || 0;
+            var limit = Number(data.limit) || 3;
+            var atLimit = data.atLimit === true || count >= limit;
+            var countLabel = capacityPanel.querySelector('[data-capacity-count]');
+            if (countLabel) countLabel.textContent = count + ' / ' + limit;
+            var bars = capacityPanel.querySelectorAll('[data-capacity-bar] span');
+            Array.prototype.forEach.call(bars, function (bar, index) {
+                if (index < limit) bar.classList.toggle('is-used', index < count);
+            });
+            var message = capacityPanel.querySelector('[data-capacity-message]');
+            if (message) message.textContent = data.message || '';
+            capacityPanel.classList.toggle('is-full', atLimit);
+            var blocked = document.querySelector('[data-capacity-blocked]');
+            if (blocked) blocked.hidden = !atLimit;
+            var finalSubmit = capacityForm && capacityForm.querySelector('[data-final-submit]');
+            if (finalSubmit) finalSubmit.disabled = !isEdit && atLimit;
+        };
+
+        var refreshCapacity = function () {
+            if (!capacityUrl || !memberIds || isEdit) return;
+            var sequence = ++capacitySequence;
+            var query = capacityUrl + (capacityUrl.indexOf('?') >= 0 ? '&' : '?')
+                + 'coAuthorIds=' + encodeURIComponent(memberIds.value || '');
+            fetch(query, { headers: { 'X-Requested-With': 'fetch' } })
+                .then(function (response) {
+                    if (!response.ok) throw new Error('capacity lookup failed');
+                    return response.json();
+                })
+                .then(function (data) { if (sequence === capacitySequence) applyCapacity(data); })
+                .catch(function () {
+                    if (sequence !== capacitySequence) return;
+                    var message = capacityPanel.querySelector('[data-capacity-message]');
+                    if (message) message.textContent = 'Group capacity is unavailable right now. Try again before submitting.';
+                });
+        };
+
+        if (memberIds) memberIds.addEventListener('change', refreshCapacity);
+    }
+
+    // ---------- Repository loading skeleton ----------
+    var repoForm = document.querySelector('[data-repo-form]');
+    if (repoForm) {
+        repoForm.addEventListener('submit', function () {
+            var results = document.querySelector('[data-repo-results]');
+            var loading = document.querySelector('[data-repo-loading]');
+            if (!results || !loading) return;
+            loading.hidden = false;
+            results.querySelectorAll('.v2-repo-grid, .v2-state-panel').forEach(function (section) {
+                section.hidden = true;
+            });
+        });
+    }
+
     // Links for modules that come in later phases do nothing
     document.querySelectorAll('.is-soon').forEach(function (link) {
         link.addEventListener('click', function (e) { e.preventDefault(); });

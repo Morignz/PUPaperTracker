@@ -4,6 +4,7 @@
     var isEdit = editing != null;
     ViewData["Title"] = isEdit ? "Edit and Resubmit" : "Submit for Review";
     var faculty = (List<User>)ViewBag.Faculty;
+    var capacity = ViewBag.Capacity as GroupCapacityViewModel ?? Model.Capacity ?? new GroupCapacityViewModel();
     var userId = User.GetUserId();
     var draftKey = isEdit ? $"pupaper.editDraft.{userId}.{editing!.Id}" : $"pupaper.submitDraft.{userId}";
     var adviserLocked = isEdit && editing!.AdviserStatus == RequestStatus.Accepted;
@@ -63,8 +64,33 @@
         <div class="sr-notice sr-notice-warning" role="status">The document could not be carried over from Paper Checker. Please choose the PDF or DOCX again below.</div>
     }
 
+    <div class="v2-submit-capacity @(capacity.AtLimit ? "is-full" : "")" data-capacity-panel
+         data-capacity-url="@Url.Action("ProposalGroupCount", "Student")"
+         data-count="@capacity.Count" data-limit="@capacity.Limit" data-at-limit="@capacity.AtLimit.ToString().ToLowerInvariant()"
+         data-all-rejected="@capacity.AllRejected.ToString().ToLowerInvariant()" data-is-edit="@isEdit.ToString().ToLowerInvariant()">
+        <div class="v2-capacity-heading">
+            <strong>Submit capacity</strong>
+            <span data-capacity-count>@capacity.Count / @capacity.Limit</span>
+        </div>
+        <div class="v2-capacity-bar" data-capacity-bar aria-hidden="true">
+            @for (var i = 0; i < capacity.Limit; i++)
+            {
+                <span class="@(i < capacity.Count ? "is-used" : "")"></span>
+            }
+        </div>
+        <p data-capacity-message>@capacity.Message</p>
+    </div>
+
+    @if (!isEdit && !capacity.CanSubmitNew)
+    {
+        <div class="sr-notice sr-notice-warning" data-capacity-blocked role="alert">
+            New proposals are disabled for this exact group. @(capacity.CanResubmit ? "Edit a rejected proposal from the Proposals page instead." : "Wait for the adviser responses before adding another proposal.")
+        </div>
+    }
+
     <form class="sr-card" asp-action="@(isEdit ? "Edit" : "Submit")" asp-route-id="@(isEdit ? editing!.Id : (int?)null)" method="post"
           enctype="multipart/form-data" data-editing="@(isEdit ? "true" : "false")" data-confirm-message="@confirmText"
+          data-capacity-form
           onsubmit="return pupConfirmSubmit(this, this.getAttribute('data-confirm-message'))">
         <div asp-validation-summary="ModelOnly" class="sr-validation-summary" role="alert"></div>
 
@@ -161,7 +187,7 @@
                     <small class="sr-help">Choose a PDF or DOCX, up to 20 MB. The checked document carries over from Paper Checker when available.</small>
                     @if (isEdit)
                     {
-                        <a class="sr-current-document" href="~/uploads/@editing!.FileName" target="_blank" rel="noopener">Open current proposal document</a>
+                        <a class="sr-current-document" asp-controller="Document" asp-action="Download" asp-route-file="@editing!.FileName" target="_blank" rel="noopener">Open current proposal document</a>
                     }
                     <span asp-validation-for="PdfFile" class="sr-field-error"></span>
                     <div class="sr-notice sr-notice-warning sr-file-check-warning" data-file-check-warning hidden role="status">
@@ -185,7 +211,7 @@
             </dl>
             <div class="sr-review-footer">
                 <button type="button" class="sr-secondary-button" data-edit-details>Edit Details</button>
-                <button type="submit" class="sr-primary-button" data-final-submit>Submit for Review</button>
+                <button type="submit" class="sr-primary-button" data-final-submit @( !isEdit && !capacity.CanSubmitNew ? "disabled" : "")>Submit for Review</button>
             </div>
         </section>
     </form>

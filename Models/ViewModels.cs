@@ -41,6 +41,9 @@ public class SubmitProposalViewModel
 
     // Populated from existing User records for the member chips in the V2 form.
     public List<SelectedMemberViewModel> SelectedMembers { get; set; } = new();
+
+    // V2 "Submit Capacity": filled by the controller for the exact group on the form.
+    public GroupCapacityViewModel Capacity { get; set; } = new();
 }
 
 public class SelectedMemberViewModel
@@ -49,11 +52,73 @@ public class SelectedMemberViewModel
     public string FullName { get; set; } = "";
 }
 
+// V2 "Submit Capacity" / "Proposal Counter Bar". The count is for one exact group of students.
+public class GroupCapacityViewModel
+{
+    public int Count { get; set; }
+    public int Limit { get; set; } = 3;
+    public bool AllRejected { get; set; }
+    public bool LookupFailed { get; set; }
+
+    public int Remaining => Math.Max(0, Limit - Count);
+    public bool AtLimit => Count >= Limit;
+    public bool CanSubmitNew => !AtLimit;
+    public bool CanResubmit => AtLimit && AllRejected;
+
+    public string Message => LookupFailed
+        ? "Group capacity is unavailable right now. Try again before submitting."
+        : CanResubmit
+            ? "All three adviser responses were rejected. Edit a rejected proposal instead of creating a fourth."
+            : AtLimit
+                ? "This research group has reached the three-proposal limit. A new proposal is disabled."
+                : Count == 0
+                    ? "No proposal has been submitted by this group yet. Three submission slots are available."
+                    : Count == Limit - 1
+                        ? "One proposal slot is left for this research group."
+                        : $"{Remaining} proposal slots are left for this research group.";
+}
+
 public class StudentProposalGroupViewModel
 {
     public List<User> Members { get; set; } = new();
     public int ProposalCount { get; set; }
     public string CoAuthorIds { get; set; } = "";
+
+    // V2 proposal list: group-level adviser response, kept separate from ProposalStatus.
+    public bool AllRejected { get; set; }
+    public bool CanResubmit { get; set; }
+    public GroupCapacityViewModel Capacity { get; set; } = new();
+    public List<Proposal> Proposals { get; set; } = new();
+}
+
+// V2 capstone repository page state: search, filters and one of the designed result states.
+public class RepositoryPageViewModel
+{
+    public List<RepositoryItem> Items { get; set; } = new();
+    public string? Query { get; set; }
+    public string Source { get; set; } = "all";
+    public int? YearFrom { get; set; }
+    public int? YearTo { get; set; }
+    public bool IsGuest { get; set; }
+    public string? Error { get; set; }
+    public bool HasAnyPapers { get; set; }
+    public bool FiltersApplied =>
+        Source != "all" || YearFrom.HasValue || YearTo.HasValue;
+
+    public string State => !string.IsNullOrEmpty(Error) ? "error"
+        : Items.Count > 0 ? "populated"
+        : !HasAnyPapers ? "empty"
+        : FiltersApplied ? "no-filter-results"
+        : !string.IsNullOrWhiteSpace(Query) ? "no-search-results"
+        : "empty";
+}
+
+// Unread badge shown in the V2 student navbar. Count comes from real notification records.
+public class NotificationBellViewModel
+{
+    public int UnreadCount { get; set; }
+    public bool HasUnread => UnreadCount > 0;
+    public string Label => HasUnread ? $"{UnreadCount} unread notification{(UnreadCount == 1 ? "" : "s")}" : "Notifications";
 }
 
 public class PaperCheckerRequest
