@@ -12,6 +12,8 @@ public class AppDbContext : DbContext
     public DbSet<SimilarityMatch> SimilarityMatches => Set<SimilarityMatch>();
     public DbSet<ArchivePaper> ArchivePapers => Set<ArchivePaper>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
+    public DbSet<EmailOtp> EmailOtps => Set<EmailOtp>();
+    public DbSet<ProposalNotification> ProposalNotifications => Set<ProposalNotification>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -32,5 +34,12 @@ public class AppDbContext : DbContext
         b.Entity<Proposal>()
             .HasOne(p => p.Faculty).WithMany().HasForeignKey(p => p.FacultyId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        b.Entity<ProposalNotification>()
+            .HasOne<User>().WithMany().HasForeignKey(n => n.RecipientUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        b.Entity<ProposalNotification>()
+            .HasOne<Proposal>().WithMany().HasForeignKey(n => n.ProposalId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -52,11 +52,21 @@
 <partial name="_Matches" model="Model.Matches" />
 
 <a class="btn btn-outline-secondary" asp-action="Index">Back to portal</a>
-<a class="btn btn-outline-primary" href="~/uploads/@Model.FileName" target="_blank">Open my PDF</a>
+<a class="btn btn-outline-primary" href="~/uploads/@Model.FileName" target="_blank">Open my document</a>
 
 @if (TempData["ClearDraftKey"] is string draftKey)
 {
     <script>
         try { localStorage.removeItem('@(draftKey)'); } catch (e) { }
+    </script>
+}
+
+@if (TempData["ClearReviewFileStudentId"] is string reviewFileStudentId)
+{
+    <script src="~/js/review-file-transfer.js" asp-append-version="true"></script>
+    <script>
+        if (window.pupReviewFileTransfer) {
+            window.pupReviewFileTransfer.remove('@(reviewFileStudentId)').catch(function () { });
+        }
     </script>
 }

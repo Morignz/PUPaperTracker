@@ -52,6 +52,7 @@ builder.Services.AddSingleton<ArchiveCache>();
 builder.Services.AddScoped<SimilarityService>();
 builder.Services.AddScoped<RepositoryService>();
 builder.Services.AddScoped<EmailService>();
+builder.Services.AddScoped<OtpService>();   // V2: email verification codes
 
 var app = builder.Build();
 

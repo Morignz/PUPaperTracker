@@ -21,7 +21,7 @@ public class RepositoryService
     {
         var papers = await _db.ArchivePapers.AsNoTracking()
             .Where(a => !a.IsDeleted)
-            .Select(a => new { a.Title, a.Authors, a.Year, a.Abstract, a.FileName, a.ProposalId })
+            .Select(a => new { a.Id, a.Title, a.Authors, a.Year, a.Abstract, a.FileName, a.ProposalId })
             .ToListAsync();
 
         var words = TextMatch.Keywords(q);
@@ -39,6 +39,7 @@ public class RepositoryService
 
         return ranked.Select(r => new RepositoryItem
         {
+            Id = r.Paper.Id,
             Title = r.Paper.Title,
             Authors = r.Paper.Authors,
             Year = r.Paper.Year,
@@ -47,6 +48,9 @@ public class RepositoryService
             Source = r.Paper.ProposalId != null ? "Approved proposal" : "Archive"
         }).ToList();
     }
+
+    public Task<ArchivePaper?> FindAsync(int id) => _db.ArchivePapers.AsNoTracking()
+        .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);
 
     // 0-1: how well the search words are found in a paper (title counts most, then authors, then abstract)
     private static double Relevance(List<string> words, string title, string authors, string? abstractText, int year)
