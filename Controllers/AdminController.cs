@@ -35,11 +35,40 @@ public class AdminController : Controller
     }
 
     // ---------- User accounts ----------
-    public async Task<IActionResult> Users()
+    public async Task<IActionResult> Users(string? q, string? role)
     {
+        var all = await _db.Users.AsNoTracking().Where(u => !u.IsDeleted)
+            .OrderBy(u => u.Role).ThenBy(u => u.FullName).ToListAsync();
+
+        var query = (q ?? "").Trim();
+        var roleFilter = (role ?? "").Trim().ToLowerInvariant();
+        var filtered = all.AsEnumerable();
+        if (query.Length > 0)
+        {
+            filtered = filtered.Where(u =>
+                u.FullName.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || u.IdNumber.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || u.Email.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+        if (roleFilter is "student" or "faculty" or "admin")
+        {
+            var parsed = roleFilter == "student" ? UserRole.Student
+                : roleFilter == "faculty" ? UserRole.Faculty : UserRole.Admin;
+            filtered = filtered.Where(u => u.Role == parsed);
+        }
+        else
+        {
+            roleFilter = "all";
+        }
+
+        ViewBag.Query = query;
+        ViewBag.RoleFilter = roleFilter;
+        ViewBag.TotalCount = all.Count;
+        ViewBag.StudentCount = all.Count(u => u.Role == UserRole.Student);
+        ViewBag.FacultyCount = all.Count(u => u.Role == UserRole.Faculty);
+        ViewBag.AdminCount = all.Count(u => u.Role == UserRole.Admin);
         ViewBag.DeletedCount = await _db.Users.CountAsync(u => u.IsDeleted);
-        return View(await _db.Users.AsNoTracking().Where(u => !u.IsDeleted)
-            .OrderBy(u => u.Role).ThenBy(u => u.FullName).ToListAsync());
+        return View(filtered.ToList());
     }
 
     [HttpGet]
@@ -85,6 +114,7 @@ public class AdminController : Controller
             Role = model.Role
         });
         await _db.SaveChangesAsync();
+        TempData["Success"] = $"{model.FirstName.Trim()} {model.LastName?.Trim()} was created as a {model.Role} account.";
         return RedirectToAction(nameof(Users));
     }
 
@@ -212,17 +242,41 @@ public class AdminController : Controller
         foreach (var p in proposals) _pdf.Delete(p.FileName);
         _db.Proposals.RemoveRange(proposals);
 
+        var deletedName = user.FullName;
         _db.Users.Remove(user);
         await _db.SaveChangesAsync();
+        TempData["Success"] = $"{deletedName} was permanently deleted.";
         return RedirectToAction(nameof(DeletedUsers));
     }
 
-    // ---------- Historical archive ----------
-    public async Task<IActionResult> Archives()
+    // ---------- Historical archive (similarity archive + uploaded finished papers) ----------
+    public async Task<IActionResult> Archives(string? q, string? source)
     {
+        var all = await _db.ArchivePapers.AsNoTracking().Where(a => !a.IsDeleted)
+            .OrderByDescending(a => a.Year).ThenBy(a => a.Title).ToListAsync();
+
+        var query = (q ?? "").Trim();
+        var sourceFilter = (source ?? "").Trim().ToLowerInvariant();
+        var filtered = all.AsEnumerable();
+        if (query.Length > 0)
+        {
+            filtered = filtered.Where(a =>
+                a.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || a.Authors.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || a.Year.ToString().Contains(query));
+        }
+        if (sourceFilter == "uploaded")
+            filtered = filtered.Where(a => a.ProposalId == null);
+        else if (sourceFilter == "approved")
+            filtered = filtered.Where(a => a.ProposalId != null);
+        else
+            sourceFilter = "all";
+
+        ViewBag.Query = query;
+        ViewBag.SourceFilter = sourceFilter;
+        ViewBag.TotalCount = all.Count;
         ViewBag.DeletedCount = await _db.ArchivePapers.CountAsync(a => a.IsDeleted);
-        return View(await _db.ArchivePapers.AsNoTracking().Where(a => !a.IsDeleted)
-            .OrderByDescending(a => a.Year).ThenBy(a => a.Title).ToListAsync());
+        return View(filtered.ToList());
     }
 
     // Deleted titles: restore them or remove them for good
@@ -253,6 +307,7 @@ public class AdminController : Controller
             return View(model);
         }
 
+        TempData["Success"] = $"\"{model.Title.Trim()}\" was added to the archive.";
         return RedirectToAction(nameof(Archives));
     }
 

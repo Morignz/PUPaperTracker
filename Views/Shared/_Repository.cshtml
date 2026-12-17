@@ -10,9 +10,9 @@
     var canUpload = page?.CanUploadFinishedPaper ?? false;
     var state = page?.State ?? (items.Count > 0 ? "populated" : "empty");
     // Same card and actions in both modes; only the permission-checked endpoints differ.
-    var detailsController = isGuest ? "Guest" : "Student";
-    var viewPdfAction = isGuest ? "ViewPublic" : "ViewRepository";
-    var downloadPdfAction = isGuest ? "DownloadPublic" : "DownloadRepository";
+    var detailsController = isGuest ? "Guest" : (page?.DetailsController ?? "Student");
+    var viewPdfAction = isGuest ? "ViewPublic" : (page?.ViewPdfAction ?? "ViewRepository");
+    var downloadPdfAction = isGuest ? "DownloadPublic" : (page?.DownloadPdfAction ?? "DownloadRepository");
 }
 <section class="v2-repo-page" data-repository-page>
     <header class="v2-section-head">

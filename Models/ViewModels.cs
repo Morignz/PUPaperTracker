@@ -73,7 +73,7 @@ public class GroupCapacityViewModel
     public string Message => LookupFailed
         ? "Group capacity is unavailable right now. Try again before submitting."
         : HasApproved
-            ? "Your group already has an approved proposal. All other proposals in this group are locked."
+            ? PUPaperTracker.Helpers.ProposalGrouping.GroupLockedMessage
             : AtLimit && AllRejected
                 ? "All three adviser responses were rejected. Edit a rejected proposal instead of creating a fourth."
                 : AtLimit
@@ -100,6 +100,18 @@ public class StudentProposalGroupViewModel
     public List<Proposal> Proposals { get; set; } = new();
 }
 
+// V2 consolidated adviser dashboard card. Each proposal inside keeps its own status and history.
+public class FacultyProposalGroupViewModel
+{
+    public List<User> Members { get; set; } = new();
+    public List<Proposal> Proposals { get; set; } = new();
+    public int RejectionCount { get; set; }
+    public bool HasApproved { get; set; }
+    public bool AllRejected { get; set; }
+    public int ProposalCount => Proposals.Count;
+    public bool HasPendingRequest => Proposals.Any(p => p.AdviserStatus == RequestStatus.Pending);
+}
+
 // V2 capstone repository page state: search, filters and one of the designed result states.
 public class RepositoryPageViewModel
 {
@@ -111,6 +123,10 @@ public class RepositoryPageViewModel
     public bool IsGuest { get; set; }
     // V2: authenticated students can add a finished capstone paper from the repository page.
     public bool CanUploadFinishedPaper { get; set; }
+    // Which controller / document actions the shared repository cards link to.
+    public string DetailsController { get; set; } = "Student";
+    public string ViewPdfAction { get; set; } = "ViewRepository";
+    public string DownloadPdfAction { get; set; } = "DownloadRepository";
     public string? Error { get; set; }
     public bool HasAnyPapers { get; set; }
     public bool FiltersApplied =>
