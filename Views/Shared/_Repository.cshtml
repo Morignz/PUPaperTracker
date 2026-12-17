@@ -7,16 +7,27 @@
     var yearFrom = page?.YearFrom;
     var yearTo = page?.YearTo;
     var isGuest = page?.IsGuest ?? false;
+    var canUpload = page?.CanUploadFinishedPaper ?? false;
     var state = page?.State ?? (items.Count > 0 ? "populated" : "empty");
+    // Same card and actions in both modes; only the permission-checked endpoints differ.
+    var detailsController = isGuest ? "Guest" : "Student";
+    var viewPdfAction = isGuest ? "ViewPublic" : "ViewRepository";
+    var downloadPdfAction = isGuest ? "DownloadPublic" : "DownloadRepository";
 }
 <section class="v2-repo-page" data-repository-page>
     <header class="v2-section-head">
         <div>
             <span class="v2-eyebrow">Historical archive</span>
             <h1>Capstone Repository</h1>
-            <p>Search by title, author, abstract, or year. Near matches are included.</p>
+            <p>Search finished capstone papers by title, author, abstract, or year. Near matches are included.</p>
         </div>
-        <span class="v2-count-pill">@items.Count paper@(items.Count == 1 ? "" : "s")</span>
+        <div class="v2-action-row">
+            @if (canUpload)
+            {
+                <a class="v2-primary-action" asp-controller="Student" asp-action="UploadFinishedPaper">Upload a Finished Paper</a>
+            }
+            <span class="v2-count-pill">@items.Count paper@(items.Count == 1 ? "" : "s")</span>
+        </div>
     </header>
 
     <form method="get" class="v2-repo-toolbar" data-repo-form>
@@ -30,9 +41,8 @@
             <div class="v2-field-small">
                 <label for="v2-repo-source">Source</label>
                 <select id="v2-repo-source" name="source" class="v2-input">
-                    <option value="all" selected="@(source == "all" ? "selected" : null)">All papers</option>
+                    <option value="all" selected="@(source == "all" ? "selected" : null)">All finished papers</option>
                     <option value="archive" selected="@(source == "archive" ? "selected" : null)">Department archive</option>
-                    <option value="approved" selected="@(source == "approved" ? "selected" : null)">Approved proposals</option>
                 </select>
             </div>
             <div class="v2-field-small">
@@ -70,7 +80,7 @@
         {
             <div class="v2-state-panel">
                 <h2>No papers yet</h2>
-                <p>The department has not added archived capstone papers to the repository.</p>
+                <p>The department has not added finished capstone papers to the repository.</p>
             </div>
         }
         else if (state is "no-search-results" or "no-filter-results")
@@ -102,18 +112,19 @@
                         <p class="v2-repo-authors">@item.Authors</p>
                         <p class="v2-repo-abstract">@item.Abstract</p>
                         <footer>
-                            @if (isGuest)
-                            {
-                                <span class="v2-repo-locked" title="Sign in to open documents">Sign in to open the document</span>
-                            }
-                            else if (string.IsNullOrEmpty(item.FileName))
-                            {
-                                <span class="v2-repo-locked">Sample entry - no document attached</span>
-                            }
-                            else
-                            {
-                                <a class="v2-text-action" asp-controller="Document" asp-action="Download" asp-route-file="@item.FileName" target="_blank" rel="noopener">Open document &rarr;</a>
-                            }
+                            <div class="v2-repo-card-actions">
+                                <a class="v2-secondary-action is-small" asp-controller="@detailsController" asp-action="Details" asp-route-id="@item.Id">View Details</a>
+                                @if (item.DocumentAvailable)
+                                {
+                                    <a class="v2-primary-action is-small" asp-controller="Document" asp-action="@viewPdfAction" asp-route-id="@item.Id"
+                                       target="_blank" rel="noopener">View PDF</a>
+                                    <a class="v2-secondary-action is-small" asp-controller="Document" asp-action="@downloadPdfAction" asp-route-id="@item.Id">Download PDF</a>
+                                }
+                                else
+                                {
+                                    <span class="v2-repo-locked">@(item.HasDocument ? "Document unavailable" : "No document attached")</span>
+                                }
+                            </div>
                         </footer>
                     </article>
                 }

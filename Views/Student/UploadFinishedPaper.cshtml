@@ -1,0 +1,57 @@
+@model ArchiveViewModel
+@{
+    ViewData["Title"] = "Upload a Finished Paper";
+}
+<section class="sr-page">
+    <header class="sr-heading">
+        <div>
+            <h1>Upload a Finished Paper</h1>
+            <p>Add a completed capstone paper to the public repository.</p>
+        </div>
+        <a asp-action="Repository">&larr; Back to Repository</a>
+    </header>
+
+    <form class="sr-card" asp-action="UploadFinishedPaper" method="post" enctype="multipart/form-data">
+        <div asp-validation-summary="ModelOnly" class="sr-validation-summary" role="alert"></div>
+        <div class="sr-form-grid">
+            <section class="sr-section">
+                <h2>Paper Information</h2>
+                <div class="sr-field">
+                    <label asp-for="Title">Title <span aria-hidden="true">*</span></label>
+                    <input asp-for="Title" autocomplete="off" required placeholder="Enter paper title" />
+                    <span asp-validation-for="Title" class="sr-field-error"></span>
+                </div>
+                <div class="sr-field">
+                    <label asp-for="Authors">Authors <span aria-hidden="true">*</span></label>
+                    <input asp-for="Authors" autocomplete="off" required placeholder="Enter author names" />
+                    <span asp-validation-for="Authors" class="sr-field-error"></span>
+                </div>
+                <div class="sr-field">
+                    <label asp-for="Year">Year <span aria-hidden="true">*</span></label>
+                    <input asp-for="Year" type="number" min="1990" max="2100" required />
+                    <span asp-validation-for="Year" class="sr-field-error"></span>
+                </div>
+                <div class="sr-field">
+                    <label asp-for="Abstract">Abstract <span aria-hidden="true">*</span></label>
+                    <textarea asp-for="Abstract" rows="6" required placeholder="Enter the paper abstract..."></textarea>
+                    <span asp-validation-for="Abstract" class="sr-field-error"></span>
+                </div>
+            </section>
+
+            <section class="sr-section">
+                <h2>Finished Paper (PDF)</h2>
+                <div class="sr-field">
+                    <label asp-for="PdfFile">PDF file <span aria-hidden="true">*</span></label>
+                    <input asp-for="PdfFile" type="file" accept=".pdf,application/pdf" required />
+                    <small>PDF only · up to 20 MB. Text-based PDFs work best for similarity checks.</small>
+                    <span asp-validation-for="PdfFile" class="sr-field-error"></span>
+                </div>
+            </section>
+        </div>
+
+        <div class="sr-review-footer">
+            <a class="v2-secondary-action" asp-action="Repository">Cancel</a>
+            <button type="submit" class="sr-primary-button">Upload Paper</button>
+        </div>
+    </form>
+</section>

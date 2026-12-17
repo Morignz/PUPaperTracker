@@ -13,14 +13,8 @@
         </div>
         <div class="v2-action-row">
             <a class="v2-primary-action" asp-action="Submit">Submit new proposal</a>
-            <a class="v2-secondary-action" asp-action="TitleCheck">Title check</a>
         </div>
     </header>
-
-    <div class="v2-rule-banner" role="note">
-        <strong>Three-proposal rule.</strong> A group is its exact set of members. Each group may have at most three non-deleted proposals.
-        After three rejections, edit one of those proposals instead of creating a fourth.
-    </div>
 
     @if (groups.Count == 0)
     {
@@ -97,5 +91,15 @@
 {
     <script>
         try { localStorage.removeItem('@(draftKey)'); } catch (e) { }
+    </script>
+}
+
+@if (TempData["ClearReviewFileStudentId"] is string reviewFileStudentId)
+{
+    <script src="~/js/review-file-transfer.js" asp-append-version="true"></script>
+    <script>
+        if (window.pupReviewFileTransfer) {
+            window.pupReviewFileTransfer.remove('@(reviewFileStudentId)').catch(function () { });
+        }
     </script>
 }

@@ -11,17 +11,17 @@ namespace PUPaperTracker.Controllers;
 [Authorize(Roles = "Admin")]
 public class AdminController : Controller
 {
-    private const long MaxFileSize = 20 * 1024 * 1024; // 20 MB
-
     private readonly AppDbContext _db;
     private readonly PdfTextService _pdf;
     private readonly ArchiveCache _cache;
+    private readonly ArchiveService _archive;
 
-    public AdminController(AppDbContext db, PdfTextService pdf, ArchiveCache cache)
+    public AdminController(AppDbContext db, PdfTextService pdf, ArchiveCache cache, ArchiveService archive)
     {
         _db = db;
         _pdf = pdf;
         _cache = cache;
+        _archive = archive;
     }
 
     public async Task<IActionResult> Index()
@@ -236,19 +236,16 @@ public class AdminController : Controller
     [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(30_000_000)]
     public async Task<IActionResult> AddArchive(ArchiveViewModel model)
     {
-        if (model.PdfFile == null || model.PdfFile.Length == 0)
-            ModelState.AddModelError(nameof(model.PdfFile), "Please choose a PDF file.");
-        else if (!model.PdfFile.FileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
-            ModelState.AddModelError(nameof(model.PdfFile), "Only PDF files are allowed.");
-        else if (model.PdfFile.Length > MaxFileSize)
-            ModelState.AddModelError(nameof(model.PdfFile), "The file is larger than 20 MB.");
+        var fileError = _archive.ValidatePdf(model.PdfFile);
+        if (fileError != null)
+            ModelState.AddModelError(nameof(model.PdfFile), fileError);
 
         if (!ModelState.IsValid) return View(model);
 
-        string storedName, text;
         try
         {
-            (storedName, text) = await _pdf.SaveAndExtractAsync(model.PdfFile!);
+            await _archive.AddPaperAsync(model.Title.Trim(), model.Authors.Trim(), model.Year,
+                model.Abstract, model.PdfFile!);
         }
         catch (InvalidDataException ex)
         {
@@ -256,17 +253,6 @@ public class AdminController : Controller
             return View(model);
         }
 
-        _db.ArchivePapers.Add(new ArchivePaper
-        {
-            Title = model.Title.Trim(),
-            Authors = model.Authors.Trim(),
-            Year = model.Year,
-            Abstract = model.Abstract,
-            FileName = storedName,
-            ExtractedText = text
-        });
-        await _db.SaveChangesAsync();
-        _cache.Invalidate();
         return RedirectToAction(nameof(Archives));
     }
 

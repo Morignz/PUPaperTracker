@@ -1,15 +1,39 @@
 @model string
 <script>
-    // Asks "Are you sure?", then locks the button to prevent a duplicate proposal submission.
-    function pupConfirmSubmit(form, message) {
-        if (!confirm(message)) return false;
-        var button = form.querySelector('button[type="submit"]');
-        if (button) {
-            button.disabled = true;
-            button.textContent = 'Submitting, please wait...';
-        }
-        return true;
-    }
+    // Shows a styled confirmation box before the proposal is sent.
+    (function () {
+        var form = document.querySelector('form[data-confirm-message]');
+        var dialog = document.querySelector('[data-confirm-dialog]');
+        if (!form || !dialog) return;
+
+        var copy = dialog.querySelector('[data-confirm-copy]');
+        var cancel = dialog.querySelector('[data-confirm-cancel]');
+        var accept = dialog.querySelector('[data-confirm-accept]');
+        var confirmed = false;
+
+        form.addEventListener('submit', function (event) {
+            if (confirmed) return;
+            event.preventDefault();
+            if (!form.reportValidity()) return;
+            copy.textContent = form.getAttribute('data-confirm-message') || '';
+            dialog.showModal();
+        });
+
+        cancel.addEventListener('click', function () { dialog.close(); });
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) dialog.close();
+        });
+        accept.addEventListener('click', function () {
+            confirmed = true;
+            dialog.close();
+            var button = form.querySelector('[data-final-submit]') || form.querySelector('button[type="submit"]');
+            if (button) {
+                button.disabled = true;
+                button.textContent = 'Submitting, please wait...';
+            }
+            form.submit();
+        });
+    })();
 </script>
 <script>
     // Draft saving: keeps the typed fields in this browser (one draft per student and form)

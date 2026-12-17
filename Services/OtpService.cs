@@ -115,6 +115,11 @@ public class OtpService
         return new OtpSendResult { Sent = true };
     }
 
+    // Forgot password: sends a code to an existing account. The new password is set only after the code is
+    // correct, so the pending password hash is a random value that is never copied to the account.
+    public Task<OtpSendResult> SendResetCodeAsync(string email, string fullName) =>
+        SendCodeAsync(email, fullName, PasswordHelper.Hash(Guid.NewGuid().ToString()));
+
     // Checks the code the student typed
     public async Task<OtpCheckResult> CheckCodeAsync(string email, string code)
     {

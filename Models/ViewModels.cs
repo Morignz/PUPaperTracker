@@ -62,7 +62,7 @@ public class GroupCapacityViewModel
 
     public int Remaining => Math.Max(0, Limit - Count);
     public bool AtLimit => Count >= Limit;
-    public bool CanSubmitNew => !AtLimit;
+    public bool CanSubmitNew => !AtLimit && !LookupFailed;
     public bool CanResubmit => AtLimit && AllRejected;
 
     public string Message => LookupFailed
@@ -100,6 +100,8 @@ public class RepositoryPageViewModel
     public int? YearFrom { get; set; }
     public int? YearTo { get; set; }
     public bool IsGuest { get; set; }
+    // V2: authenticated students can add a finished capstone paper from the repository page.
+    public bool CanUploadFinishedPaper { get; set; }
     public string? Error { get; set; }
     public bool HasAnyPapers { get; set; }
     public bool FiltersApplied =>
@@ -213,6 +215,21 @@ public class RepositoryItem
     public string? Abstract { get; set; }
     public string FileName { get; set; } = "";
     public string Source { get; set; } = "";
+    // Document indicator shared by Guest and Student repository cards.
+    public bool HasDocument { get; set; }
+    public bool DocumentAvailable { get; set; }
+}
+
+// Shared repository paper details: Guest and Student use the same layout and states.
+public class PaperDetailsViewModel
+{
+    public ArchivePaper Paper { get; set; } = new();
+    public bool HasStoredFile { get; set; }
+    public bool CanOpenPdf { get; set; }
+    public string BackController { get; set; } = "Guest";
+    public string BackAction { get; set; } = "Index";
+    public string ViewPdfAction { get; set; } = "ViewPublic";
+    public string DownloadPdfAction { get; set; } = "DownloadPublic";
 }
 
 public class ResetPasswordViewModel
@@ -223,10 +240,10 @@ public class ResetPasswordViewModel
     [Required]
     public string Token { get; set; } = "";
 
-    [Required, StringLength(100, MinimumLength = 8), DataType(DataType.Password), Display(Name = "New password")]
+    [Required(ErrorMessage = "Enter a new password."), StringLength(100, MinimumLength = 8, ErrorMessage = "Password must be at least 8 characters."), DataType(DataType.Password), Display(Name = "New password")]
     public string NewPassword { get; set; } = "";
 
-    [Required, DataType(DataType.Password), Compare("NewPassword", ErrorMessage = "Passwords do not match."), Display(Name = "Confirm new password")]
+    [Required(ErrorMessage = "Confirm your new password."), DataType(DataType.Password), Compare("NewPassword", ErrorMessage = "Passwords do not match."), Display(Name = "Confirm new password")]
     public string ConfirmPassword { get; set; } = "";
 }
 

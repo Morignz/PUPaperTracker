@@ -81,17 +81,13 @@
         <p data-capacity-message>@capacity.Message</p>
     </div>
 
-    @if (!isEdit && !capacity.CanSubmitNew)
-    {
-        <div class="sr-notice sr-notice-warning" data-capacity-blocked role="alert">
-            New proposals are disabled for this exact group. @(capacity.CanResubmit ? "Edit a rejected proposal from the Proposals page instead." : "Wait for the adviser responses before adding another proposal.")
-        </div>
-    }
+    <div class="sr-notice sr-notice-warning" data-capacity-blocked role="alert" hidden="@(isEdit || capacity.CanSubmitNew)">
+        New proposals are disabled for this exact group. If all three proposals were rejected, edit one of them from the Proposals page instead.
+    </div>
 
     <form class="sr-card" asp-action="@(isEdit ? "Edit" : "Submit")" asp-route-id="@(isEdit ? editing!.Id : (int?)null)" method="post"
           enctype="multipart/form-data" data-editing="@(isEdit ? "true" : "false")" data-confirm-message="@confirmText"
-          data-capacity-form
-          onsubmit="return pupConfirmSubmit(this, this.getAttribute('data-confirm-message'))">
+          data-capacity-form>
         <div asp-validation-summary="ModelOnly" class="sr-validation-summary" role="alert"></div>
 
         <div class="sr-entry-view" data-entry-view>
@@ -208,7 +204,20 @@
                 <div><dt>Members</dt><dd data-summary-members></dd></div>
                 <div><dt>Adviser</dt><dd data-summary-adviser></dd></div>
                 <div><dt>Document</dt><dd><span data-summary-file></span><small data-summary-file-size></small></dd></div>
+                <div>
+                    <dt>Submit capacity</dt>
+                    <dd>
+                        <span data-review-capacity-count>@capacity.Count / @capacity.Limit proposals used · @capacity.Remaining slot@(capacity.Remaining == 1 ? "" : "s") remaining</span>
+                        <small data-review-capacity-message>@capacity.Message</small>
+                    </dd>
+                </div>
             </dl>
+            <div class="v2-capacity-bar sr-review-capacity-bar" data-review-capacity-bar aria-hidden="true">
+                @for (var i = 0; i < capacity.Limit; i++)
+                {
+                    <span class="@(i < capacity.Count ? "is-used" : "")"></span>
+                }
+            </div>
             <div class="sr-review-footer">
                 <button type="button" class="sr-secondary-button" data-edit-details>Edit Details</button>
                 <button type="submit" class="sr-primary-button" data-final-submit @( !isEdit && !capacity.CanSubmitNew ? "disabled" : "")>Submit for Review</button>
@@ -224,6 +233,15 @@
         </form>
     }
 </section>
+
+<dialog class="sr-confirm-dialog" data-confirm-dialog aria-labelledby="sr-confirm-title">
+    <h2 id="sr-confirm-title">Confirm submission</h2>
+    <p data-confirm-copy></p>
+    <div>
+        <button type="button" class="sr-secondary-button" data-confirm-cancel>Cancel</button>
+        <button type="button" class="sr-primary-button" data-confirm-accept>Submit for Review</button>
+    </div>
+</dialog>
 
 @section Scripts {
     <partial name="_SubmitScripts" model="draftKey" />

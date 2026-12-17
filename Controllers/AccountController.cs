@@ -248,7 +248,7 @@ public class AccountController : Controller
         return RedirectToAction("Index", "Home");
     }
 
-    // ---------- Forgot password (its own page, opened from the login page) ----------
+    // ---------- Forgot password: verify the webmail with a 6-digit code, then choose a new password ----------
     [HttpGet]
     public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
 
@@ -257,7 +257,7 @@ public class AccountController : Controller
     {
         if (!ModelState.IsValid) return View(model);
 
-        // The email must belong to an existing account before anything is done
+        // The email must belong to an existing account before a code is sent
         var address = model.Email.Trim().ToLowerInvariant();
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == address && !u.IsDeleted);
         if (user == null)
@@ -266,7 +266,7 @@ public class AccountController : Controller
             return View(model);
         }
 
-        // A student who never finished Sign Up must verify first, otherwise a reset link would skip the 6-digit code
+        // A student who never finished Sign Up must verify first, otherwise a reset would skip the 6-digit code
         if (!user.IsEmailVerified)
         {
             ModelState.AddModelError(nameof(model.Email), "This webmail is not verified yet. Finish Sign Up and enter the 6-digit code first.");
@@ -279,31 +279,102 @@ public class AccountController : Controller
             return View(model);
         }
 
-        // A random one-time token: the email gets the token, the database only gets its hash
+        // The same OTP service used by Sign Up checks that the person owns the webmail
+        var result = await _otp.SendResetCodeAsync(address, user.FullName);
+        if (result.Error != null)
+        {
+            ModelState.AddModelError(nameof(model.Email), result.Error);
+            return View(model);
+        }
+
+        TempData["Info"] = result.Sent
+            ? (_email.IsConfigured
+                ? "We sent a 6-digit verification code to your webmail."
+                : "Development mode: the verification code was printed in the terminal window that runs the app.")
+            : $"A code was already sent. You can ask for a new one in {result.WaitSeconds} seconds.";
+
+        return RedirectToAction(nameof(VerifyReset), new { email = address });
+    }
+
+    // Step 2: enter the 6-digit code before the new-password form is shown
+    [HttpGet]
+    public async Task<IActionResult> VerifyReset(string? email)
+    {
+        var address = (email ?? "").Trim().ToLowerInvariant();
+        var otp = string.IsNullOrEmpty(address) ? null : await _otp.FindAsync(address);
+        if (otp == null)
+        {
+            TempData["Error"] = "Request a verification code first.";
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        ViewBag.WaitSeconds = _otp.SecondsUntilResend(otp);
+        return View(new VerifyOtpViewModel { Email = address });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> VerifyReset(VerifyOtpViewModel model)
+    {
+        var address = model.Email.Trim().ToLowerInvariant();
+        model.Email = address;
+
+        if (!ModelState.IsValid)
+        {
+            await FillWaitSecondsAsync(address);
+            return View(model);
+        }
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == address && !u.IsDeleted && u.IsEmailVerified);
+        if (user == null)
+        {
+            TempData["Error"] = "This webmail has no verified account. Start again with Forgot Password.";
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        var check = await _otp.CheckCodeAsync(address, model.Code);
+        if (check.Otp == null)
+        {
+            ModelState.AddModelError(nameof(model.Code), check.Error ?? "Incorrect code.");
+            await FillWaitSecondsAsync(address);
+            return View(model);
+        }
+
+        // The code is correct: issue a short-lived one-time reset token; the password is not changed yet
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         user.PasswordResetTokenHash = HashToken(token);
         user.PasswordResetExpires = DateTime.Now.AddMinutes(ResetLinkMinutes);
         await _db.SaveChangesAsync();
 
-        var link = Url.Action(nameof(ResetPassword), "Account", new { email = address, token }, Request.Scheme)!;
-        var body = $"Hello {user.FullName},\n\n" +
-                   "We received a request to reset your PUPaperTracker password. " +
-                   $"Open this link to choose a new password (it works for {ResetLinkMinutes} minutes):\n\n{link}\n\n" +
-                   "If you did not ask for this, you can ignore this email and your password stays the same.";
+        await _otp.RemoveAsync(check.Otp);   // the code works only once
+        return RedirectToAction(nameof(ResetPassword), new { email = address, token });
+    }
 
-        var sent = await _email.SendAsync(user.Email, "PUPaperTracker password reset", body);
-        if (!sent)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendResetCode(string? email)
+    {
+        var address = (email ?? "").Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == address && !u.IsDeleted && u.IsEmailVerified);
+        if (user == null)
         {
-            if (!_env.IsDevelopment())
-            {
-                ModelState.AddModelError(nameof(model.Email), "The email could not be sent. Try again later, or ask the department admin to reset your password.");
-                return View(model);
-            }
-            _logger.LogWarning("Password reset link for {Email}: {Link}", address, link);
+            TempData["Error"] = "This webmail has no verified account. Start again with Forgot Password.";
+            return RedirectToAction(nameof(ForgotPassword));
         }
 
-        ViewBag.DevNote = !sent;   // development only: the link was printed in the terminal instead of emailed
-        return View("ResetLinkSent", user.Email);
+        var result = await _otp.SendResetCodeAsync(address, user.FullName);
+        if (result.Error != null)
+        {
+            TempData["Error"] = result.Error;
+            return RedirectToAction(result.Error.StartsWith("Please sign up") ? nameof(ForgotPassword) : nameof(VerifyReset), new { email = address });
+        }
+
+        if (result.Sent)
+            TempData["Info"] = _email.IsConfigured
+                ? "A new code was sent. Check your webmail inbox."
+                : "Development mode: the new code was printed in the terminal window that runs the app.";
+        else
+            TempData["Error"] = $"Please wait {result.WaitSeconds} seconds before asking for another code.";
+
+        return RedirectToAction(nameof(VerifyReset), new { email = address });
     }
 
     [HttpGet]
@@ -331,13 +402,21 @@ public class AccountController : Controller
 
         user.PasswordHash = PasswordHelper.Hash(model.NewPassword);
         user.MustChangePassword = false;          // they chose this password themselves
-        user.PasswordResetTokenHash = null;       // the link works only once
+        user.PasswordResetTokenHash = null;       // the token works only once
         user.PasswordResetExpires = null;
         user.FailedLoginCount = 0;                // a reset also lifts any lockout
         user.LockoutEnd = null;
         await _db.SaveChangesAsync();
 
-        return View("PasswordUpdated");
+        // A signed-in user keeps the current session; a visitor goes to Log In with the success message
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            TempData["Success"] = "Your password was updated. You are still signed in with this session.";
+            return RedirectToAction("Index", "Home");
+        }
+
+        TempData["Success"] = "Your password was updated. Log in with your new password.";
+        return RedirectToAction(nameof(Login));
     }
 
     // The account that owns a valid, unexpired reset link (or null)

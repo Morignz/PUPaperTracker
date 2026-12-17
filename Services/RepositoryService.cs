@@ -12,15 +12,22 @@ public class RepositoryService
     private const double MinimumRelevance = 0.3;   // share of the search words a paper must match
 
     private readonly AppDbContext _db;
+    private readonly ArchiveService _archive;
 
-    public RepositoryService(AppDbContext db) => _db = db;
+    public RepositoryService(AppDbContext db, ArchiveService archive)
+    {
+        _db = db;
+        _archive = archive;
+    }
 
     // Typo-tolerant search over title, authors, abstract and year. The closest papers come first,
     // so "MoBilE adn WbE BasdE" still finds "Web-Based ... Mobile ...".
     public async Task<List<RepositoryItem>> SearchAsync(string? q)
     {
+        // The public repository shows finished papers only. Approved proposals stay in the similarity
+        // archive (ProposalId != null) but are not research papers, so they are not listed here.
         var papers = await _db.ArchivePapers.AsNoTracking()
-            .Where(a => !a.IsDeleted)
+            .Where(a => !a.IsDeleted && a.ProposalId == null)
             .Select(a => new { a.Id, a.Title, a.Authors, a.Year, a.Abstract, a.FileName, a.ProposalId })
             .ToListAsync();
 
@@ -45,7 +52,9 @@ public class RepositoryService
             Year = r.Paper.Year,
             Abstract = r.Paper.Abstract,
             FileName = r.Paper.FileName,
-            Source = r.Paper.ProposalId != null ? "Approved proposal" : "Archive"
+            Source = r.Paper.ProposalId != null ? "Approved proposal" : "Archive",
+            HasDocument = !string.IsNullOrWhiteSpace(r.Paper.FileName),
+            DocumentAvailable = _archive.ResolvePdfPath(r.Paper.FileName) != null
         }).ToList();
     }
 
@@ -54,13 +63,12 @@ public class RepositoryService
     {
         try
         {
-            page.HasAnyPapers = await _db.ArchivePapers.AsNoTracking().AnyAsync(a => !a.IsDeleted);
+            page.HasAnyPapers = await _db.ArchivePapers.AsNoTracking()
+                .AnyAsync(a => !a.IsDeleted && a.ProposalId == null);
             var items = await SearchAsync(page.Query);
 
             if (page.Source == "archive")
                 items = items.Where(i => i.Source == "Archive").ToList();
-            else if (page.Source == "approved")
-                items = items.Where(i => i.Source == "Approved proposal").ToList();
 
             if (page.YearFrom.HasValue)
                 items = items.Where(i => i.Year >= page.YearFrom.Value).ToList();
@@ -80,6 +88,11 @@ public class RepositoryService
 
     public Task<ArchivePaper?> FindAsync(int id) => _db.ArchivePapers.AsNoTracking()
         .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);
+
+    // Repository papers only: finished archive records (not approved proposals) that are not deleted.
+    // Both Guest and Student repository details and PDF routes use this same eligibility rule.
+    public Task<ArchivePaper?> FindRepositoryPaperAsync(int id) => _db.ArchivePapers.AsNoTracking()
+        .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted && p.ProposalId == null);
 
     // 0-1: how well the search words are found in a paper (title counts most, then authors, then abstract)
     private static double Relevance(List<string> words, string title, string authors, string? abstractText, int year)

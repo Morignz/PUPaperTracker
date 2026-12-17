@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using PUPaperTracker.Data;
 using PUPaperTracker.Helpers;
 using PUPaperTracker.Models;
+using PUPaperTracker.Services;
 
 namespace PUPaperTracker.Controllers;
 
@@ -14,11 +15,15 @@ public class DocumentController : Controller
 {
     private readonly AppDbContext _db;
     private readonly IWebHostEnvironment _env;
+    private readonly RepositoryService _repo;
+    private readonly ArchiveService _archive;
 
-    public DocumentController(AppDbContext db, IWebHostEnvironment env)
+    public DocumentController(AppDbContext db, IWebHostEnvironment env, RepositoryService repo, ArchiveService archive)
     {
         _db = db;
         _env = env;
+        _repo = repo;
+        _archive = archive;
     }
 
     public async Task<IActionResult> Download(string? file)
@@ -38,6 +43,54 @@ public class DocumentController : Controller
             ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             : "application/pdf";
         return PhysicalFile(path, contentType, enableRangeProcessing: true);
+    }
+
+    // Public guests may view only finished archive papers (not approved proposals, not deleted records).
+    [AllowAnonymous, HttpGet]
+    public Task<IActionResult> ViewPublic(int id) => ServeRepositoryPdfAsync(id, asDownload: false, publicOnly: true);
+
+    // Public guests may download the same eligible finished archive papers with a readable filename.
+    [AllowAnonymous, HttpGet]
+    public Task<IActionResult> DownloadPublic(int id) => ServeRepositoryPdfAsync(id, asDownload: true, publicOnly: true);
+
+    // Signed-in students use the same repository papers and PDF responses.
+    [HttpGet]
+    public Task<IActionResult> ViewRepository(int id) => ServeRepositoryPdfAsync(id, asDownload: false, publicOnly: false);
+
+    [HttpGet]
+    public Task<IActionResult> DownloadRepository(int id) => ServeRepositoryPdfAsync(id, asDownload: true, publicOnly: false);
+
+    private async Task<IActionResult> ServeRepositoryPdfAsync(int id, bool asDownload, bool publicOnly)
+    {
+        var paper = await _repo.FindRepositoryPaperAsync(id);
+        if (paper == null)
+            return RepositoryUnavailable(publicOnly
+                ? "This paper is not available for public viewing."
+                : "This paper is not available in the repository.");
+
+        var path = _archive.ResolvePublicPdfPath(paper);
+        if (path == null)
+            return RepositoryUnavailable("The PDF for this paper is missing or unavailable.");
+
+        try
+        {
+            var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            const string contentType = "application/pdf";
+            return asDownload
+                ? File(stream, contentType, _archive.BuildPdfDownloadName(paper), enableRangeProcessing: true)
+                : File(stream, contentType, enableRangeProcessing: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return RepositoryUnavailable("The PDF could not be opened. Try again later.",
+                StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    private IActionResult RepositoryUnavailable(string message, int statusCode = StatusCodes.Status404NotFound)
+    {
+        Response.StatusCode = statusCode;
+        return View("PaperUnavailable", message);
     }
 
     private async Task<bool> IsAllowedAsync(string storedName)

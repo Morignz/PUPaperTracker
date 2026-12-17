@@ -3,20 +3,8 @@
     Layout = "_GuestLayout";
     ViewData["Title"] = "Capstone Repository (Guest)";
 }
-<section class="v2-guest-hero">
-    <div>
-        <span class="v2-eyebrow">Guest access</span>
-        <h1>Browse the capstone repository</h1>
-        <p>Search past PUP papers and approved research titles. Sign in to use Paper Checker, proposals, notifications, and documents.</p>
-    </div>
-    <div class="v2-guest-actions">
-        <a class="v2-btn" asp-controller="Account" asp-action="Login">Log in</a>
-        <a class="v2-outline-button" asp-controller="Account" asp-action="SignUp">Create an account</a>
-    </div>
-</section>
-
 <div class="v2-restriction-note" role="note">
-    Guest mode is read-only: dashboard, proposal submission, Paper Checker, notifications, profiles, and document downloads require a student account.
+    Guest mode is read-only: guests can browse the repository and view or download public finished-paper PDFs. Dashboard, proposal submission, Paper Checker, notifications, profiles, and private documents require an account.
 </div>
 
 <partial name="_Repository" model="Model" />

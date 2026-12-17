@@ -20,16 +20,18 @@ public class StudentController : Controller
     private readonly SimilarityService _sim;
     private readonly RepositoryService _repo;
     private readonly ArchiveCache _cache;
+    private readonly ArchiveService _archive;
     private readonly ILogger<StudentController> _logger;
 
     public StudentController(AppDbContext db, PdfTextService pdf, SimilarityService sim, RepositoryService repo,
-        ArchiveCache cache, ILogger<StudentController> logger)
+        ArchiveCache cache, ArchiveService archive, ILogger<StudentController> logger)
     {
         _db = db;
         _pdf = pdf;
         _sim = sim;
         _repo = repo;
         _cache = cache;
+        _archive = archive;
         _logger = logger;
     }
 
@@ -46,26 +48,23 @@ public class StudentController : Controller
         ViewBag.ProposalGroups = groups
             .Select(group =>
             {
-                var members = group.First().GetAuthors().OrderBy(a => a.FullName).ToList();
-                var capacity = new GroupCapacityViewModel
-                {
-                    Count = group.Count(),
-                    AllRejected = group.Count() >= MaxGroupProposals
-                        && group.All(p => p.AdviserStatus == RequestStatus.Rejected)
-                };
-                foreach (var proposal in group.Where(p => p.StudentId == id
+                var groupProposals = group.ToList();
+                var members = groupProposals.First().GetAuthors().OrderBy(a => a.FullName).ToList();
+                // Same capacity calculation as the Submit page and proposal details (one shared contract).
+                var capacity = CapacityFor(groupProposals);
+                foreach (var proposal in groupProposals.Where(p => p.StudentId == id
                     && (p.Status == ProposalStatus.RevisionRequested
                         || (capacity.CanResubmit && p.AdviserStatus == RequestStatus.Rejected))))
                     editableIds.Add(proposal.Id);
                 return new StudentProposalGroupViewModel
                 {
                     Members = members,
-                    ProposalCount = group.Count(),
+                    ProposalCount = groupProposals.Count,
                     CoAuthorIds = string.Join(", ", members.Where(a => a.Id != id).Select(a => a.IdNumber)),
                     AllRejected = capacity.AllRejected,
                     CanResubmit = capacity.CanResubmit,
                     Capacity = capacity,
-                    Proposals = group.OrderByDescending(p => p.SubmittedAt).ToList()
+                    Proposals = groupProposals.OrderByDescending(p => p.SubmittedAt).ToList()
                 };
             })
             .OrderBy(group => group.Members.FirstOrDefault()?.FullName)
@@ -186,7 +185,10 @@ public class StudentController : Controller
 
         var group = await GroupProposalsAsync(new[] { me }.Concat(coAuthors));
         if (coError == null && group.Count >= MaxGroupProposals)
-            ModelState.AddModelError(nameof(model.CoAuthorIds), "This research group has reached the three-proposal limit.");
+            ModelState.AddModelError(nameof(model.CoAuthorIds),
+                CapacityFor(group).CanResubmit
+                    ? "This research group has reached the three-proposal limit. Edit a rejected proposal instead of creating a fourth."
+                    : "This research group has reached the three-proposal limit.");
 
         if (!ModelState.IsValid)
         {
@@ -219,9 +221,37 @@ public class StudentController : Controller
             return View(model);
         }
 
+        var title = model.Title.Trim();
+
+        // Recalculate capacity from the database immediately before saving, so two tabs or a repeated
+        // click cannot create a fourth proposal for the same group.
+        var latestGroup = await GroupProposalsAsync(new[] { me }.Concat(coAuthors));
+        if (latestGroup.Count >= MaxGroupProposals)
+        {
+            _pdf.Delete(storedName);
+            ModelState.AddModelError(nameof(model.CoAuthorIds),
+                CapacityFor(latestGroup).CanResubmit
+                    ? "This research group has reached the three-proposal limit. Edit a rejected proposal instead of creating a fourth."
+                    : "This research group has reached the three-proposal limit.");
+            await LoadFacultyAsync();
+            model.Capacity = CapacityFor(latestGroup);
+            ViewBag.Capacity = model.Capacity;
+            return View(model);
+        }
+
+        // Repeated clicks for the same proposal are ignored instead of saving a duplicate.
+        if (latestGroup.Any(p => p.StudentId == studentId
+                && string.Equals(p.Title, title, StringComparison.OrdinalIgnoreCase)
+                && (DateTime.Now - p.SubmittedAt).TotalSeconds < 20))
+        {
+            _pdf.Delete(storedName);
+            TempData["Info"] = "This proposal was already submitted.";
+            return RedirectToAction(nameof(Index));
+        }
+
         var proposal = new Proposal
         {
-            Title = model.Title.Trim(),
+            Title = title,
             Abstract = model.Abstract,
             FileName = storedName,
             ExtractedText = text,
@@ -245,7 +275,8 @@ public class StudentController : Controller
 
         TempData["ClearDraftKey"] = $"pupaper.submitDraft.{studentId}";   // the saved draft is no longer needed
         TempData["ClearReviewFileStudentId"] = studentId.ToString();
-        return RedirectToAction(nameof(Result), new { id = proposal.Id });
+        TempData["Success"] = "Your proposal was submitted to your adviser.";
+        return RedirectToAction(nameof(Index));
     }
 
     // ---------- Edit and resubmit (after a revision request or when the adviser declined) ----------
@@ -255,14 +286,15 @@ public class StudentController : Controller
         var proposal = await LoadEditableAsync(id);
         if (proposal == null) return NotFound();
 
-        await PrepareEditAsync(proposal);
+        var capacity = await PrepareEditAsync(proposal);
         return View("Submit", new SubmitProposalViewModel
         {
             Title = proposal.Title,
             Abstract = proposal.Abstract,
             CoAuthorIds = string.Join(", ", proposal.CoAuthors.Select(c => c.IdNumber)),
             FacultyId = proposal.FacultyId,
-            SelectedMembers = ToSelectedMembers(proposal.CoAuthors)
+            SelectedMembers = ToSelectedMembers(proposal.CoAuthors),
+            Capacity = capacity
         });
     }
 
@@ -284,9 +316,22 @@ public class StudentController : Controller
         if (coError != null)
             ModelState.AddModelError(nameof(model.CoAuthorIds), coError);
 
+        // Moving a proposal into another group must not push that group past the three-proposal limit.
+        if (coError == null)
+        {
+            var newMembers = new[] { proposal.Student! }.Concat(coAuthors).ToList();
+            if (GroupSignature(newMembers) != GroupSignature(proposal.GetAuthors()))
+            {
+                var newGroup = await GroupProposalsAsync(newMembers);
+                if (newGroup.Count >= MaxGroupProposals)
+                    ModelState.AddModelError(nameof(model.CoAuthorIds),
+                        "This research group has reached the three-proposal limit.");
+            }
+        }
+
         if (!ModelState.IsValid)
         {
-            await PrepareEditAsync(proposal);
+            model.Capacity = await PrepareEditAsync(proposal);
             return View("Submit", model);
         }
 
@@ -300,15 +345,30 @@ public class StudentController : Controller
         catch (InvalidDataException ex)
         {
             ModelState.AddModelError(nameof(model.PdfFile), ex.Message);
-            await PrepareEditAsync(proposal);
+            model.Capacity = await PrepareEditAsync(proposal);
             return View("Submit", model);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Edit and resubmit failed while processing document {ProposalId}.", id);
             ModelState.AddModelError(nameof(model.PdfFile), "The document could not be checked. Try again or upload a different file.");
-            await PrepareEditAsync(proposal);
+            model.Capacity = await PrepareEditAsync(proposal);
             return View("Submit", model);
+        }
+
+        // Recheck the limit immediately before saving when the member set changed.
+        var latestMembers = new[] { proposal.Student! }.Concat(coAuthors).ToList();
+        if (GroupSignature(latestMembers) != GroupSignature(proposal.GetAuthors()))
+        {
+            var latestGroup = await GroupProposalsAsync(latestMembers);
+            if (latestGroup.Count >= MaxGroupProposals)
+            {
+                _pdf.Delete(storedName);
+                ModelState.AddModelError(nameof(model.CoAuthorIds),
+                    "This research group has reached the three-proposal limit.");
+                model.Capacity = await PrepareEditAsync(proposal);
+                return View("Submit", model);
+            }
         }
 
         var oldFile = proposal.FileName;
@@ -345,7 +405,8 @@ public class StudentController : Controller
 
         TempData["ClearDraftKey"] = $"pupaper.editDraft.{proposal.StudentId}.{proposal.Id}";
         TempData["ClearReviewFileStudentId"] = proposal.StudentId.ToString();
-        return RedirectToAction(nameof(Result), new { id = proposal.Id });
+        TempData["Success"] = "Your revised proposal was submitted to your adviser.";
+        return RedirectToAction(nameof(Index));
     }
 
     // Shows the three similarity checks and the closest papers of one proposal
@@ -362,6 +423,7 @@ public class StudentController : Controller
         ViewBag.CanEdit = proposal.StudentId == studentId
             && (proposal.Status == ProposalStatus.RevisionRequested
                 || (capacity.CanResubmit && proposal.AdviserStatus == RequestStatus.Rejected));
+        ViewBag.Capacity = capacity;
         ViewBag.Limits = await _sim.GetLimitsAsync();
         return View(proposal);
     }
@@ -415,7 +477,7 @@ public class StudentController : Controller
         return Json(students);
     }
 
-    // ---------- Search the capstone repository (archive + approved proposals) ----------
+    // ---------- Search the capstone repository (finished papers only) ----------
     public async Task<IActionResult> Repository(string? q, string? source, int? yearFrom, int? yearTo)
     {
         var page = new RepositoryPageViewModel
@@ -423,9 +485,66 @@ public class StudentController : Controller
             Query = q,
             Source = NormalizeSource(source),
             YearFrom = NormalizeYear(yearFrom),
-            YearTo = NormalizeYear(yearTo)
+            YearTo = NormalizeYear(yearTo),
+            CanUploadFinishedPaper = true
         };
         return View(await _repo.SearchPageAsync(page));
+    }
+
+    // ---------- V2: repository paper details (same layout as Guest Mode) ----------
+    [HttpGet]
+    public async Task<IActionResult> Details(int id)
+    {
+        var paper = await _repo.FindRepositoryPaperAsync(id);
+        if (paper == null)
+        {
+            Response.StatusCode = StatusCodes.Status404NotFound;
+            return View("PaperUnavailable", "This paper is not available in the repository.");
+        }
+
+        return View(new PaperDetailsViewModel
+        {
+            Paper = paper,
+            HasStoredFile = !string.IsNullOrWhiteSpace(paper.FileName),
+            CanOpenPdf = _archive.ResolvePublicPdfPath(paper) != null,
+            BackController = "Student",
+            BackAction = nameof(Repository),
+            ViewPdfAction = nameof(DocumentController.ViewRepository),
+            DownloadPdfAction = nameof(DocumentController.DownloadRepository)
+        });
+    }
+
+    // ---------- V2: upload a finished capstone paper to the public repository ----------
+    [HttpGet]
+    public async Task<IActionResult> UploadFinishedPaper()
+    {
+        var me = await _db.Users.AsNoTracking().FirstAsync(u => u.Id == User.GetUserId());
+        return View(new ArchiveViewModel { Authors = me.FullName, Year = DateTime.Now.Year });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(30_000_000)]
+    public async Task<IActionResult> UploadFinishedPaper(ArchiveViewModel model)
+    {
+        var fileError = _archive.ValidatePdf(model.PdfFile);
+        if (fileError != null)
+            ModelState.AddModelError(nameof(model.PdfFile), fileError);
+
+        if (!ModelState.IsValid) return View(model);
+
+        try
+        {
+            // ProposalId stays null: this is a finished paper, not a student proposal.
+            await _archive.AddPaperAsync(model.Title.Trim(), model.Authors.Trim(), model.Year,
+                model.Abstract, model.PdfFile!, proposalId: null);
+        }
+        catch (InvalidDataException ex)
+        {
+            ModelState.AddModelError(nameof(model.PdfFile), ex.Message);
+            return View(model);
+        }
+
+        TempData["Success"] = $"\"{model.Title.Trim()}\" was added to the Capstone Repository.";
+        return RedirectToAction(nameof(Repository));
     }
 
     // ---------- V2 student profile ----------
@@ -576,7 +695,6 @@ public class StudentController : Controller
     private static string NormalizeSource(string? source) => source?.ToLowerInvariant() switch
     {
         "archive" => "archive",
-        "approved" => "approved",
         _ => "all"
     };
 
@@ -633,12 +751,14 @@ public class StudentController : Controller
         return proposal.AdviserStatus == RequestStatus.Rejected && allRejected ? proposal : null;
     }
 
-    private async Task PrepareEditAsync(Proposal proposal)
+    private async Task<GroupCapacityViewModel> PrepareEditAsync(Proposal proposal)
     {
         await LoadFacultyAsync();
         ViewBag.Editing = proposal;
         ViewBag.Limits = await _sim.GetLimitsAsync();
-        ViewBag.Capacity = CapacityFor(await GroupProposalsAsync(proposal.GetAuthors()));
+        var capacity = CapacityFor(await GroupProposalsAsync(proposal.GetAuthors()));
+        ViewBag.Capacity = capacity;
+        return capacity;
     }
 
     private async Task LoadFacultyAsync() =>
