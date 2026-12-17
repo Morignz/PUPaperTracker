@@ -111,9 +111,17 @@
                     {
                         <span>Use <strong>Edit and resubmit</strong> to choose another adviser / panelist.</span>
                     }
+                    else if (capacity.CanResubmit && capacity.HasApproved)
+                    {
+                        <span>This group already has an approved proposal. You can edit and resubmit this rejected proposal if needed.</span>
+                    }
                     else if (capacity.CanResubmit)
                     {
                         <span>All three adviser responses were rejected. You can edit a rejected proposal instead of creating a fourth.</span>
+                    }
+                    else
+                    {
+                        <span>You can edit and resubmit this rejected proposal after the group reaches three rejections (current: @capacity.RejectionCount of @capacity.RequiredRejections).</span>
                     }
                 </div>
             }

@@ -57,25 +57,31 @@ public class GroupCapacityViewModel
 {
     public int Count { get; set; }
     public int Limit { get; set; } = 3;
+    public int RejectionCount { get; set; }
+    public int RequiredRejections { get; set; } = 3;
     public bool AllRejected { get; set; }
+    public bool HasApproved { get; set; }
     public bool LookupFailed { get; set; }
 
     public int Remaining => Math.Max(0, Limit - Count);
     public bool AtLimit => Count >= Limit;
     public bool CanSubmitNew => !AtLimit && !LookupFailed;
-    public bool CanResubmit => AtLimit && AllRejected;
+    // A group can resubmit a rejected proposal after three rejections, or after approval.
+    public bool CanResubmit => !LookupFailed && (HasApproved || (AtLimit && AllRejected));
 
     public string Message => LookupFailed
         ? "Group capacity is unavailable right now. Try again before submitting."
-        : CanResubmit
-            ? "All three adviser responses were rejected. Edit a rejected proposal instead of creating a fourth."
-            : AtLimit
-                ? "This research group has reached the three-proposal limit. A new proposal is disabled."
-                : Count == 0
-                    ? "No proposal has been submitted by this group yet. Three submission slots are available."
-                    : Count == Limit - 1
-                        ? "One proposal slot is left for this research group."
-                        : $"{Remaining} proposal slots are left for this research group.";
+        : HasApproved
+            ? "This group has an approved proposal. The title is final and recorded in the Capstone Repository."
+            : AtLimit && AllRejected
+                ? "All three adviser responses were rejected. Edit a rejected proposal instead of creating a fourth."
+                : AtLimit
+                    ? "This research group has reached the three-proposal limit. A new proposal is disabled."
+                    : Count == 0
+                        ? "No proposal has been submitted by this group yet. Three submission slots are available."
+                        : Count == Limit - 1
+                            ? "One proposal slot is left for this research group."
+                            : $"{Remaining} proposal slots are left for this research group.";
 }
 
 public class StudentProposalGroupViewModel
@@ -87,6 +93,8 @@ public class StudentProposalGroupViewModel
     // V2 proposal list: group-level adviser response, kept separate from ProposalStatus.
     public bool AllRejected { get; set; }
     public bool CanResubmit { get; set; }
+    public bool HasApproved { get; set; }
+    public int RejectionCount { get; set; }
     public GroupCapacityViewModel Capacity { get; set; } = new();
     public List<Proposal> Proposals { get; set; } = new();
 }

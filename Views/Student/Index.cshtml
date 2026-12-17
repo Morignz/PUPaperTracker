@@ -48,10 +48,24 @@
                 </div>
                 <p class="v2-capacity-message @(group.Capacity.AtLimit ? "is-warning" : "")">@group.Capacity.Message</p>
 
-                @if (group.CanResubmit)
+                @if (group.HasApproved)
+                {
+                    <div class="v2-resubmit-notice is-approved" role="status">
+                        Approved: this group's proposal is final and recorded in the Capstone Repository.
+                        You may still edit and resubmit a rejected proposal below if needed.
+                    </div>
+                }
+                else if (group.CanResubmit)
                 {
                     <div class="v2-resubmit-notice" role="status">
                         All three adviser responses were rejected. Edit a rejected proposal below; no new slot is created.
+                    </div>
+                }
+                else if (group.RejectionCount > 0)
+                {
+                    <div class="v2-resubmit-notice" role="status">
+                        @group.RejectionCount of @group.Capacity.RequiredRejections rejections reached.
+                        A rejected proposal can be edited and resubmitted after three rejections.
                     </div>
                 }
 

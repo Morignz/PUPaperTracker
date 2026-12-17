@@ -14,6 +14,7 @@ public class StudentController : Controller
     private const long MaxFileSize = 20 * 1024 * 1024; // 20 MB
     private const int MaxCoAuthors = 4;
     private const int MaxGroupProposals = 3;
+    private const int RequiredRejections = 3;
 
     private readonly AppDbContext _db;
     private readonly PdfTextService _pdf;
@@ -54,7 +55,7 @@ public class StudentController : Controller
                 var capacity = CapacityFor(groupProposals);
                 foreach (var proposal in groupProposals.Where(p => p.StudentId == id
                     && (p.Status == ProposalStatus.RevisionRequested
-                        || (capacity.CanResubmit && p.AdviserStatus == RequestStatus.Rejected))))
+                        || (capacity.CanResubmit && IsAdviserRejection(p)))))
                     editableIds.Add(proposal.Id);
                 return new StudentProposalGroupViewModel
                 {
@@ -63,6 +64,8 @@ public class StudentController : Controller
                     CoAuthorIds = string.Join(", ", members.Where(a => a.Id != id).Select(a => a.IdNumber)),
                     AllRejected = capacity.AllRejected,
                     CanResubmit = capacity.CanResubmit,
+                    HasApproved = capacity.HasApproved,
+                    RejectionCount = capacity.RejectionCount,
                     Capacity = capacity,
                     Proposals = groupProposals.OrderByDescending(p => p.SubmittedAt).ToList()
                 };
@@ -153,12 +156,29 @@ public class StudentController : Controller
     }
 
     // The group signature is the exact set of members, independent of the order they were entered.
-    private static GroupCapacityViewModel CapacityFor(IReadOnlyCollection<Proposal> group) => new()
+    private static GroupCapacityViewModel CapacityFor(IReadOnlyCollection<Proposal> group)
     {
-        Count = group.Count,
-        AllRejected = group.Count >= MaxGroupProposals
-            && group.All(p => p.AdviserStatus == RequestStatus.Rejected)
-    };
+        var hasApproved = group.Any(p => p.Status == ProposalStatus.Approved);
+        var rejectionCount = group.Count(IsAdviserRejection);
+        return new GroupCapacityViewModel
+        {
+            Count = group.Count,
+            RejectionCount = rejectionCount,
+            HasApproved = hasApproved,
+            // Only actual adviser rejections count. An approved or revision-requested proposal
+            // is an unrelated status and must never help unlock resubmission.
+            AllRejected = !hasApproved
+                && group.Count >= MaxGroupProposals
+                && rejectionCount >= RequiredRejections
+                && rejectionCount == group.Count
+        };
+    }
+
+    // A proposal is a rejection only when its adviser response is Rejected on a live attempt.
+    // Approved and revision-requested proposals are separate workflow states, not rejections.
+    private static bool IsAdviserRejection(Proposal proposal) =>
+        proposal.AdviserStatus == RequestStatus.Rejected
+        && proposal.Status is not (ProposalStatus.Approved or ProposalStatus.RevisionRequested);
 
     // Shared by the Submit GET and every failed POST path: one capacity contract for the V2 UI.
     private async Task SetGroupSubmissionCountAsync(SubmitProposalViewModel model,
@@ -422,7 +442,7 @@ public class StudentController : Controller
         var capacity = CapacityFor(group);
         ViewBag.CanEdit = proposal.StudentId == studentId
             && (proposal.Status == ProposalStatus.RevisionRequested
-                || (capacity.CanResubmit && proposal.AdviserStatus == RequestStatus.Rejected));
+                || (capacity.CanResubmit && IsAdviserRejection(proposal)));
         ViewBag.Capacity = capacity;
         ViewBag.Limits = await _sim.GetLimitsAsync();
         return View(proposal);
@@ -733,8 +753,9 @@ public class StudentController : Controller
         return true;
     }
 
-    // Only the main author can edit. A revision request is always allowed; a rejected proposal is
-    // revisable only after the whole group has three rejections, and that edit reuses the same proposal.
+    // Only the main author can edit. An approved proposal is final and never editable.
+    // A revision request is always allowed; a rejected proposal is revisable after the group
+    // reaches three rejections, or after another proposal of the group is approved.
     private async Task<Proposal?> LoadEditableAsync(int id)
     {
         var studentId = User.GetUserId();
@@ -743,12 +764,12 @@ public class StudentController : Controller
             .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted && p.StudentId == studentId);
         if (proposal == null) return null;
 
+        if (proposal.Status == ProposalStatus.Approved) return null;
         if (proposal.Status == ProposalStatus.RevisionRequested) return proposal;
+        if (!IsAdviserRejection(proposal)) return null;
 
         var group = await GroupProposalsAsync(proposal.GetAuthors());
-        var allRejected = group.Count >= MaxGroupProposals
-            && group.All(p => p.AdviserStatus == RequestStatus.Rejected);
-        return proposal.AdviserStatus == RequestStatus.Rejected && allRejected ? proposal : null;
+        return CapacityFor(group).CanResubmit ? proposal : null;
     }
 
     private async Task<GroupCapacityViewModel> PrepareEditAsync(Proposal proposal)
