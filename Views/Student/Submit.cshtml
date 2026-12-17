@@ -82,7 +82,9 @@
     </div>
 
     <div class="sr-notice sr-notice-warning" data-capacity-blocked role="alert" hidden="@(isEdit || capacity.CanSubmitNew)">
-        New proposals are disabled for this exact group. To resubmit a rejected proposal, edit it from the Proposals page once the group is eligible.
+        @(capacity.HasApproved
+            ? "Your group already has an approved proposal. New proposals are disabled for this group."
+            : "New proposals are disabled for this exact group. To resubmit a rejected proposal, edit it from the Proposals page once the group is eligible.")
     </div>
 
     <form class="sr-card" asp-action="@(isEdit ? "Edit" : "Submit")" asp-route-id="@(isEdit ? editing!.Id : (int?)null)" method="post"

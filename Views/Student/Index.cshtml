@@ -51,8 +51,7 @@
                 @if (group.HasApproved)
                 {
                     <div class="v2-resubmit-notice is-approved" role="status">
-                        Approved: this group's proposal is final and recorded in the Capstone Repository.
-                        You may still edit and resubmit a rejected proposal below if needed.
+                        Your group already has an approved proposal. All other proposals in this group are locked and cannot be edited or resubmitted.
                     </div>
                 }
                 else if (group.CanResubmit)
@@ -72,7 +71,8 @@
                 <div class="v2-proposal-list">
                     @foreach (var proposal in group.Proposals)
                     {
-                        <div class="v2-proposal-row">
+                        var isLocked = group.HasApproved && proposal.Status != ProposalStatus.Approved;
+                        <div class="v2-proposal-row @(isLocked ? "is-locked" : "")">
                             <div class="v2-proposal-main">
                                 <h3>@proposal.Title</h3>
                                 <p>Submitted @proposal.SubmittedAt.ToString("MMM d, yyyy h:mm tt")</p>
@@ -90,6 +90,10 @@
                                 @if (editableIds.Contains(proposal.Id))
                                 {
                                     <a class="v2-primary-action is-small" asp-action="Edit" asp-route-id="@proposal.Id">Edit and resubmit</a>
+                                }
+                                @if (isLocked)
+                                {
+                                    <span class="v2-locked-pill">Locked</span>
                                 }
                                 <a class="v2-secondary-action is-small" asp-action="Result" asp-route-id="@proposal.Id">View details</a>
                             </div>

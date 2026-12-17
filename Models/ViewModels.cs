@@ -65,14 +65,15 @@ public class GroupCapacityViewModel
 
     public int Remaining => Math.Max(0, Limit - Count);
     public bool AtLimit => Count >= Limit;
-    public bool CanSubmitNew => !AtLimit && !LookupFailed;
-    // A group can resubmit a rejected proposal after three rejections, or after approval.
-    public bool CanResubmit => !LookupFailed && (HasApproved || (AtLimit && AllRejected));
+    // Once a group has an approved proposal, no new submission is allowed.
+    public bool CanSubmitNew => !AtLimit && !LookupFailed && !HasApproved;
+    // A group can resubmit a rejected proposal only after three rejections and before any approval.
+    public bool CanResubmit => !LookupFailed && !HasApproved && AtLimit && AllRejected;
 
     public string Message => LookupFailed
         ? "Group capacity is unavailable right now. Try again before submitting."
         : HasApproved
-            ? "This group has an approved proposal. The title is final and recorded in the Capstone Repository."
+            ? "Your group already has an approved proposal. All other proposals in this group are locked."
             : AtLimit && AllRejected
                 ? "All three adviser responses were rejected. Edit a rejected proposal instead of creating a fourth."
                 : AtLimit

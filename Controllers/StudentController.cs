@@ -53,7 +53,7 @@ public class StudentController : Controller
                 var members = groupProposals.First().GetAuthors().OrderBy(a => a.FullName).ToList();
                 // Same capacity calculation as the Submit page and proposal details (one shared contract).
                 var capacity = CapacityFor(groupProposals);
-                foreach (var proposal in groupProposals.Where(p => p.StudentId == id
+                foreach (var proposal in groupProposals.Where(p => !capacity.HasApproved && p.StudentId == id
                     && (p.Status == ProposalStatus.RevisionRequested
                         || (capacity.CanResubmit && IsAdviserRejection(p)))))
                     editableIds.Add(proposal.Id);
@@ -204,11 +204,12 @@ public class StudentController : Controller
             ModelState.AddModelError(nameof(model.CoAuthorIds), coError);
 
         var group = await GroupProposalsAsync(new[] { me }.Concat(coAuthors));
-        if (coError == null && group.Count >= MaxGroupProposals)
+        if (coError == null && CapacityFor(group).HasApproved)
             ModelState.AddModelError(nameof(model.CoAuthorIds),
-                CapacityFor(group).CanResubmit
-                    ? "This research group has reached the three-proposal limit. Edit a rejected proposal instead of creating a fourth."
-                    : "This research group has reached the three-proposal limit.");
+                "Your group already has an approved proposal.");
+        else if (coError == null && group.Count >= MaxGroupProposals)
+            ModelState.AddModelError(nameof(model.CoAuthorIds),
+                "This research group has reached the three-proposal limit.");
 
         if (!ModelState.IsValid)
         {
@@ -246,12 +247,12 @@ public class StudentController : Controller
         // Recalculate capacity from the database immediately before saving, so two tabs or a repeated
         // click cannot create a fourth proposal for the same group.
         var latestGroup = await GroupProposalsAsync(new[] { me }.Concat(coAuthors));
-        if (latestGroup.Count >= MaxGroupProposals)
+        if (CapacityFor(latestGroup).HasApproved || latestGroup.Count >= MaxGroupProposals)
         {
             _pdf.Delete(storedName);
             ModelState.AddModelError(nameof(model.CoAuthorIds),
-                CapacityFor(latestGroup).CanResubmit
-                    ? "This research group has reached the three-proposal limit. Edit a rejected proposal instead of creating a fourth."
+                CapacityFor(latestGroup).HasApproved
+                    ? "Your group already has an approved proposal."
                     : "This research group has reached the three-proposal limit.");
             await LoadFacultyAsync();
             model.Capacity = CapacityFor(latestGroup);
@@ -440,7 +441,9 @@ public class StudentController : Controller
 
         var group = await GroupProposalsAsync(proposal.GetAuthors());
         var capacity = CapacityFor(group);
-        ViewBag.CanEdit = proposal.StudentId == studentId
+        ViewBag.CanEdit = !capacity.HasApproved
+            && proposal.Status != ProposalStatus.Approved
+            && proposal.StudentId == studentId
             && (proposal.Status == ProposalStatus.RevisionRequested
                 || (capacity.CanResubmit && IsAdviserRejection(proposal)));
         ViewBag.Capacity = capacity;
@@ -637,6 +640,7 @@ public class StudentController : Controller
             capacity.Remaining,
             capacity.AtLimit,
             capacity.AllRejected,
+            capacity.HasApproved,
             capacity.CanSubmitNew,
             capacity.CanResubmit,
             message = capacity.Message
@@ -765,11 +769,15 @@ public class StudentController : Controller
         if (proposal == null) return null;
 
         if (proposal.Status == ProposalStatus.Approved) return null;
+
+        // Once any proposal of this group is approved, every other proposal is locked.
+        var group = await GroupProposalsAsync(proposal.GetAuthors());
+        var capacity = CapacityFor(group);
+        if (capacity.HasApproved) return null;
+
         if (proposal.Status == ProposalStatus.RevisionRequested) return proposal;
         if (!IsAdviserRejection(proposal)) return null;
-
-        var group = await GroupProposalsAsync(proposal.GetAuthors());
-        return CapacityFor(group).CanResubmit ? proposal : null;
+        return capacity.CanResubmit ? proposal : null;
     }
 
     private async Task<GroupCapacityViewModel> PrepareEditAsync(Proposal proposal)

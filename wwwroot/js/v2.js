@@ -142,10 +142,11 @@
             Array.prototype.forEach.call(reviewBars, function (bar, index) {
                 if (index < limit) bar.classList.toggle('is-used', index < count);
             });
+            var canSubmitNew = data.canSubmitNew === true && !atLimit;
             var blocked = document.querySelector('[data-capacity-blocked]');
-            if (blocked) blocked.hidden = !atLimit;
+            if (blocked) blocked.hidden = isEdit || canSubmitNew;
             var finalSubmit = capacityForm && capacityForm.querySelector('[data-final-submit]');
-            if (finalSubmit) finalSubmit.disabled = !isEdit && atLimit;
+            if (finalSubmit) finalSubmit.disabled = !isEdit && !canSubmitNew;
         };
 
         var refreshCapacity = function () {

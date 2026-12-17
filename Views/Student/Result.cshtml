@@ -95,11 +95,15 @@
             {
                 <div class="v2-detail-notice is-success">Approved: this title is final and it is part of the Capstone Repository.</div>
             }
-            @if (Model.Status == ProposalStatus.RevisionRequested)
+            @if (capacity.HasApproved && Model.Status != ProposalStatus.Approved)
+            {
+                <div class="v2-detail-notice is-warning">Your group already has an approved proposal. This proposal is locked and cannot be edited or resubmitted.</div>
+            }
+            @if (Model.Status == ProposalStatus.RevisionRequested && !capacity.HasApproved)
             {
                 <div class="v2-detail-notice is-warning">Your adviser asked for a revision. Edit your paper and resubmit it.</div>
             }
-            @if (Model.Status == ProposalStatus.Resubmitted)
+            @if (Model.Status == ProposalStatus.Resubmitted && !capacity.HasApproved)
             {
                 <div class="v2-detail-notice">Your revised proposal was checked again and sent back to your adviser for review.</div>
             }
@@ -111,9 +115,9 @@
                     {
                         <span>Use <strong>Edit and resubmit</strong> to choose another adviser / panelist.</span>
                     }
-                    else if (capacity.CanResubmit && capacity.HasApproved)
+                    else if (capacity.HasApproved)
                     {
-                        <span>This group already has an approved proposal. You can edit and resubmit this rejected proposal if needed.</span>
+                        <span>Your group already has an approved proposal. This proposal is locked.</span>
                     }
                     else if (capacity.CanResubmit)
                     {
@@ -125,7 +129,7 @@
                     }
                 </div>
             }
-            @if (capacity.AtLimit && !capacity.CanResubmit && Model.Status != ProposalStatus.Approved)
+            @if (capacity.AtLimit && !capacity.CanResubmit && !capacity.HasApproved && Model.Status != ProposalStatus.Approved)
             {
                 <div class="v2-detail-notice is-warning">This research group has reached the three-proposal limit.</div>
             }
