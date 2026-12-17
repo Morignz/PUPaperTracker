@@ -23,28 +23,13 @@ public static class DbSeeder
         if (!db.Settings.Any())
             db.Settings.Add(new AppSetting { TitleThreshold = 45, AbstractThreshold = 45, PdfThreshold = 30 });
 
+        // Default staff test accounts: always present, with the right role and a working password.
+        // MustChangePassword is false so the reported credentials open the dashboards directly.
+        EnsureStaffAccount(db, "Department Admin", "ADMIN001", "admin@pup.edu.ph", "Admin@123", UserRole.Admin);
+        EnsureStaffAccount(db, "Sample Faculty Adviser", "FAC001", "faculty@pup.edu.ph", "Faculty@123", UserRole.Faculty);
+
         if (!db.Users.Any())
         {
-            db.Users.Add(new User
-            {
-                FullName = "Department Admin",
-                IdNumber = "ADMIN001",
-                Email = "admin@pup.edu.ph",
-                PasswordHash = PasswordHelper.Hash("Admin@123"),
-                MustChangePassword = true,
-                Role = UserRole.Admin
-            });
-            db.Users.Add(new User
-            {
-                FullName = "Sample Faculty Adviser",
-                IdNumber = "FAC001",
-                Email = "faculty@pup.edu.ph",
-                PasswordHash = PasswordHelper.Hash("Faculty@123"),
-                MustChangePassword = true,
-                Role = UserRole.Faculty
-            });
-
-
             // V2: student records for Sign Up. A student signs up with one of these webmails; after the 6-digit
             // code is confirmed, the name and ID number below belong to their new account.
             // PROTOTYPE ONLY: replace these with your group's real PUP webmails, names and student numbers.
@@ -72,6 +57,25 @@ public static class DbSeeder
         }
 
         db.SaveChanges();
+    }
+
+    // Adds a default staff account only when its webmail is not in the store yet,
+    // so other accounts (including the V2 student records) are never overwritten.
+    private static void EnsureStaffAccount(AppDbContext db, string fullName, string idNumber,
+        string email, string password, UserRole role)
+    {
+        if (db.Users.Any(u => u.Email == email)) return;
+
+        db.Users.Add(new User
+        {
+            FullName = fullName,
+            IdNumber = idNumber,
+            Email = email,
+            PasswordHash = PasswordHelper.Hash(password),
+            MustChangePassword = false,
+            IsEmailVerified = true,
+            Role = role
+        });
     }
 
     // A student who exists but has not finished Sign Up yet: no password, webmail not confirmed
