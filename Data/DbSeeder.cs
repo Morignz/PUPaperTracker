@@ -5,21 +5,8 @@ namespace PUPaperTracker.Data;
 
 public static class DbSeeder
 {
-    // Nothing is kept between runs: uploaded proposal documents are removed, like the data
-    public static void ClearUploads(string webRootPath)
-    {
-        var folder = Path.Combine(webRootPath, "uploads");
-        if (!Directory.Exists(folder)) return;
-
-        foreach (var pattern in new[] { "*.pdf", "*.docx" })
-            foreach (var file in Directory.GetFiles(folder, pattern))
-                File.Delete(file);
-    }
-
     public static void Seed(AppDbContext db)
     {
-        db.Database.EnsureCreated();   // prepares the in-memory store
-
         if (!db.Settings.Any())
             db.Settings.Add(new AppSetting { TitleThreshold = 45, AbstractThreshold = 45, PdfThreshold = 30 });
 
@@ -28,18 +15,22 @@ public static class DbSeeder
         EnsureStaffAccount(db, "Department Admin", "ADMIN001", "admin@pup.edu.ph", "Admin@123", UserRole.Admin);
         EnsureStaffAccount(db, "Sample Faculty Adviser", "FAC001", "faculty@pup.edu.ph", "Faculty@123", UserRole.Faculty);
 
-        if (!db.Users.Any())
+        // V2: student records for Sign Up. Seed each missing student independently so upgrades
+        // add newly registered test records without duplicating or overwriting existing users.
+        // PROTOTYPE ONLY: replace these with your group's real PUP webmails, names and student numbers.
+        // (ID format: 9 digits + 2 letters + 1 digit. Webmail must end with @iskolarngbayan.pup.edu.ph, in lowercase.)
+        var testStudents = new[]
         {
-            // V2: student records for Sign Up. A student signs up with one of these webmails; after the 6-digit
-            // code is confirmed, the name and ID number below belong to their new account.
-            // PROTOTYPE ONLY: replace these with your group's real PUP webmails, names and student numbers.
-            // (ID format: 9 digits + 2 letters + 1 digit. Webmail must end with @iskolarngbayan.pup.edu.ph, in lowercase.)
-            db.Users.AddRange(
-                TestStudent("Lyn P. Omandam", "202502559MN0", "lynpomandam@iskolarngbayan.pup.edu.ph"),
-                TestStudent("Bon Gabriel Drio", "202505243MN0", "bongabrielldrio@iskolarngbayan.pup.edu.ph"),
-                TestStudent("Juan Dela Cruz", "202600001MN0", "juandelacruz@iskolarngbayan.pup.edu.ph"),
-                TestStudent("Maria Santos", "202600002MN0", "mariasantos@iskolarngbayan.pup.edu.ph"),
-                TestStudent("Jose Rizal", "202600003MN0", "joserizal@iskolarngbayan.pup.edu.ph"));
+            TestStudent("Lyn P. Omandam", "202502559MN0", "lynpomandam@iskolarngbayan.pup.edu.ph"),
+            TestStudent("Bon Gabriel Drio", "202505243MN0", "bongabrielldrio@iskolarngbayan.pup.edu.ph"),
+            TestStudent("Juan Dela Cruz", "202600001MN0", "juandelacruz@iskolarngbayan.pup.edu.ph"),
+            TestStudent("Maria Santos", "202600002MN0", "mariasantos@iskolarngbayan.pup.edu.ph"),
+            TestStudent("Jose Rizal", "202600003MN0", "joserizal@iskolarngbayan.pup.edu.ph")
+        };
+        foreach (var student in testStudents)
+        {
+            if (!db.Users.Any(u => u.Email == student.Email || u.IdNumber == student.IdNumber))
+                db.Users.Add(student);
         }
 
         // Sample entries so the repository is not empty on a fresh install.
