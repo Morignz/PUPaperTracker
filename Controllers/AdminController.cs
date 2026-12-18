@@ -83,8 +83,17 @@ public class AdminController : Controller
     {
         var idNumber = IdNumberRules.Normalize(model.IdNumber);
         var email = model.Email.Trim().ToLowerInvariant();
+        var isStudent = model.Role == UserRole.Student;
 
-        if (model.Role == UserRole.Student)
+        if (!Enum.IsDefined(model.Role))
+            ModelState.AddModelError(nameof(model.Role), "Choose a valid account role.");
+
+        if (isStudent && !string.IsNullOrWhiteSpace(model.Password))
+            ModelState.AddModelError(nameof(model.Password), "Students create their password during sign up.");
+        else if (!isStudent && (string.IsNullOrWhiteSpace(model.Password) || model.Password.Length < 6))
+            ModelState.AddModelError(nameof(model.Password), "Enter a temporary password with at least 6 characters.");
+
+        if (isStudent)
         {
             if (!IdNumberRules.IsValidStudent(idNumber))
                 ModelState.AddModelError(nameof(model.IdNumber), "Student ID must look like 202609786MN0 (9 digits, 2 letters, 1 digit).");
@@ -113,12 +122,15 @@ public class AdminController : Controller
             FullName = string.Join(" ", new[] { model.FirstName, model.LastName }
                 .Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n!.Trim())),
             Email = email,
-            PasswordHash = PasswordHelper.Hash(model.Password),
-            MustChangePassword = true,   // the user must choose their own password at first login
+            PasswordHash = isStudent ? "" : PasswordHelper.Hash(model.Password!),
+            MustChangePassword = !isStudent,
+            IsEmailVerified = !isStudent,
             Role = model.Role
         });
         await _db.SaveChangesAsync();
-        TempData["Success"] = $"{model.FirstName.Trim()} {model.LastName?.Trim()} was created as a {model.Role} account.";
+        TempData["Success"] = isStudent
+            ? $"{model.FirstName.Trim()} {model.LastName?.Trim()} was added as a pending student record. They must complete sign up and verify their webmail."
+            : $"{model.FirstName.Trim()} {model.LastName?.Trim()} was created as a {model.Role} account.";
         return RedirectToAction(nameof(Users));
     }
 
