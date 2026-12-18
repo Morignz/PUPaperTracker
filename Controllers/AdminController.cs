@@ -344,21 +344,25 @@ public class AdminController : Controller
         return RedirectToAction(nameof(Archives));
     }
 
-    // "Delete" only moves the title to Deleted titles: it leaves the repository and the similarity checks.
-    // An approved title is also the student's proposal, so the proposal is hidden from the student and the
-    // adviser too. Everything comes back when the title is restored.
+    // Uploaded archive papers may be moved to Deleted Papers. Approved titles are proposal records
+    // and cannot be deleted from the archive.
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteArchive(int id)
     {
         var paper = await _db.ArchivePapers.FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted);
         if (paper == null) return NotFound();
 
+        if (paper.ProposalId != null)
+        {
+            TempData["Error"] = "Approved proposals cannot be deleted from the archive.";
+            return RedirectToAction(nameof(Archives));
+        }
+
         paper.IsDeleted = true;
-        await SetProposalDeletedAsync(paper, true);
         await _db.SaveChangesAsync();
         _cache.Invalidate();
 
-        TempData["Success"] = $"\"{paper.Title}\" was moved to Deleted titles. You can restore it there.";
+        TempData["Success"] = $"\"{paper.Title}\" was moved to Deleted Papers. You can restore it there.";
         return RedirectToAction(nameof(Archives));
     }
 
@@ -377,34 +381,26 @@ public class AdminController : Controller
         return RedirectToAction(nameof(Archives));
     }
 
-    // Permanent removal: only possible from the Deleted titles list, and it cannot be undone.
-    // For an approved title the student's proposal is deleted for good as well.
+    // Uploaded archive papers may be permanently removed. Approved proposals remain part of
+    // proposal history and cannot be permanently deleted from the archive.
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteArchivePermanently(int id)
     {
         var paper = await _db.ArchivePapers.FirstOrDefaultAsync(a => a.Id == id && a.IsDeleted);
         if (paper == null) return NotFound();
 
-        var hadProposal = false;
         if (paper.ProposalId != null)
         {
-            var proposal = await _db.Proposals.Include(p => p.Matches).Include(p => p.CoAuthors)
-                .FirstOrDefaultAsync(p => p.Id == paper.ProposalId);
-            if (proposal != null)
-            {
-                _db.Proposals.Remove(proposal);   // its closest-paper rows and co-author links go with it
-                hadProposal = true;
-            }
+            TempData["Error"] = "Archived approved proposals cannot be permanently deleted. Restore the title if needed.";
+            return RedirectToAction(nameof(DeletedArchives));
         }
 
         _db.ArchivePapers.Remove(paper);
         await _db.SaveChangesAsync();
-        _pdf.Delete(paper.FileName);   // the PDF belonged to the archive entry and the proposal, and both are gone
+        _pdf.Delete(paper.FileName);
         _cache.Invalidate();
 
-        TempData["Success"] = hadProposal
-            ? $"\"{paper.Title}\" and the student's proposal were permanently deleted."
-            : $"\"{paper.Title}\" was permanently deleted.";
+        TempData["Success"] = $"\"{paper.Title}\" was permanently deleted.";
         return RedirectToAction(nameof(DeletedArchives));
     }
 

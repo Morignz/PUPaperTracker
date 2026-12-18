@@ -17,7 +17,7 @@
             </p>
         </div>
         <div class="v2-action-row">
-            <a class="v2-secondary-action" asp-action="DeletedArchives">Deleted titles (@ViewBag.DeletedCount)</a>
+            <a class="v2-secondary-action" asp-action="DeletedArchives">Deleted Papers (@ViewBag.DeletedCount)</a>
             <a class="v2-primary-action" asp-action="AddArchive">Add paper</a>
         </div>
     </header>
@@ -106,10 +106,13 @@
                                         {
                                             <a class="v2-secondary-action is-small" asp-controller="Document" asp-action="Download" asp-route-file="@a.FileName" target="_blank" rel="noopener">Open PDF</a>
                                         }
-                                        <form asp-action="DeleteArchive" asp-route-id="@a.Id" method="post"
-                                              onsubmit="return confirm('Move this title to Deleted titles? You can restore it later. If it is an approved title, the linked proposal will also be hidden from student and faculty views.');">
-                                            <button type="submit" class="v2-secondary-action is-small is-danger">Delete</button>
-                                        </form>
+                                        @if (a.ProposalId == null)
+                                        {
+                                            <form asp-action="DeleteArchive" asp-route-id="@a.Id" method="post"
+                                                  onsubmit="return confirm('Move this paper to Deleted Papers? You can restore it later.');">
+                                                <button type="submit" class="v2-secondary-action is-small is-danger">Delete</button>
+                                            </form>
+                                        }
                                     </div>
                                 </td>
                             </tr>
