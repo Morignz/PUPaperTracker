@@ -105,6 +105,21 @@ public static class ProposalGrouping
             ?? new List<Proposal> { target };
     }
 
+    // The displayed roster is scoped to both the inferred group and the proposal's course.
+    // Proposals remain separate records, so each one keeps its own author relationship history.
+    public static List<User> MembersForProposal(IEnumerable<Proposal> all, Proposal target) =>
+        MembersForCourse(GroupForProposal(all, target), target.CourseCode);
+
+    public static List<User> MembersForCourse(IEnumerable<Proposal> group, string? courseCode) =>
+        group.Where(p => string.IsNullOrWhiteSpace(courseCode)
+                ? string.IsNullOrWhiteSpace(p.CourseCode)
+                : SameCourse(p, courseCode))
+            .SelectMany(p => p.GetAuthors())
+            .GroupBy(user => user.Id)
+            .Select(members => members.First())
+            .OrderBy(user => user.FullName)
+            .ToList();
+
     // A revision request is the rejection of a proposal. Legacy declined requests still count.
     public static bool IsAdviserRejection(Proposal proposal) =>
         proposal.Status == ProposalStatus.RevisionRequested

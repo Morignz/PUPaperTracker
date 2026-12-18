@@ -4,6 +4,8 @@
     var cards = (List<StudentCourseCardViewModel>)(ViewBag.StudentCourseCards ?? new List<StudentCourseCardViewModel>());
     var editableIds = (HashSet<int>)(ViewBag.EditableProposalIds ?? new HashSet<int>());
     var archived = (List<Proposal>)(ViewBag.ArchivedProposals ?? new List<Proposal>());
+    var groupMembersByProposalId = ViewBag.GroupMembersByProposalId as Dictionary<int, List<User>>
+        ?? new Dictionary<int, List<User>>();
     var hasAny = cards.Count + archived.Count > 0;
 }
 <section class="v2-proposals-page">
@@ -11,7 +13,6 @@
         <div>
             <span class="v2-eyebrow">Student workspace</span>
             <h1>My Proposals</h1>
-            <p>Track your proposals per course code. An approved proposal moves to Archived Proposals and its alternatives are removed from active work.</p>
         </div>
         <div class="v2-action-row">
             <a class="v2-primary-action" asp-action="Submit">Submit new proposal</a>
@@ -125,7 +126,6 @@
                 <h2 id="archive-title">Archived Proposals</h2>
                 <span class="v2-count-pill">@archived.Count</span>
             </header>
-            <p class="v2-section-note">Approved proposals are preserved here permanently, with their review history and matched repository documents. Other proposals of the same group under that course code are discarded.</p>
             @if (archived.Count == 0)
             {
                 <div class="v2-state-panel is-compact"><p>No archived proposals yet. Approved proposals appear here automatically.</p></div>
@@ -136,6 +136,9 @@
                     @foreach (var proposal in archived)
                     {
                         var canEdit = editableIds.Contains(proposal.Id);
+                        var archivedAuthors = groupMembersByProposalId.TryGetValue(proposal.Id, out var knownMembers)
+                            ? knownMembers
+                            : proposal.GetAuthors();
                         <article class="v2-archive-card">
                             <div class="v2-archive-card-top">
                                 <span class="v2-badge is-approved">Approved</span>
@@ -143,7 +146,7 @@
                             </div>
                             <h3>@proposal.Title</h3>
                             <p class="v2-archive-meta">
-                                Members: @string.Join(", ", proposal.GetAuthors().Select(a => a.FullName))
+                                Members: @string.Join(", ", archivedAuthors.Select(a => a.FullName))
                             </p>
                             <p class="v2-archive-meta">
                                 Adviser: @(proposal.Faculty?.FullName ?? "Assigned course adviser")

@@ -56,9 +56,6 @@ public class StudentController : Controller
                 .ToList();
             if (groupVisible.Count == 0) continue;
 
-            var members = groupVisible.SelectMany(p => p.GetAuthors())
-                .GroupBy(a => a.Id).Select(g => g.First())
-                .OrderBy(a => a.FullName).ToList();
             foreach (var proposal in groupVisible.Where(p => p.StudentId == id && !discardedIds.Contains(p.Id)))
             {
                 if (proposal.Status == ProposalStatus.Approved && proposal.HasUnresolvedComments)
@@ -86,6 +83,8 @@ public class StudentController : Controller
                     .OrderByDescending(p => p.SubmittedAt).ToList();
                 if (courseProposals.Count == 0) continue;
 
+                var members = ProposalGrouping.MembersForCourse(courseProposals, code);
+
                 courseCards.Add(new StudentCourseCardViewModel
                 {
                     CourseCode = code,
@@ -111,6 +110,18 @@ public class StudentController : Controller
         ViewBag.ArchivedProposals = visible
             .Where(p => p.IsArchived)
             .OrderByDescending(p => p.ArchivedAt).ToList();
+        var groupMembersByProposalId = new Dictionary<int, List<User>>();
+        foreach (var proposalGroup in ProposalGrouping.BuildGroups(all))
+        {
+            foreach (var courseGroup in proposalGroup.GroupBy(
+                         proposal => proposal.CourseCode ?? "", StringComparer.OrdinalIgnoreCase))
+            {
+                var members = ProposalGrouping.MembersForCourse(courseGroup, courseGroup.Key);
+                foreach (var proposal in courseGroup)
+                    groupMembersByProposalId[proposal.Id] = members;
+            }
+        }
+        ViewBag.GroupMembersByProposalId = groupMembersByProposalId;
         return View(visible);
     }
 
@@ -185,6 +196,8 @@ public class StudentController : Controller
         var courses = await LoadCoursesAsync();
         var selectedCourse = courses.FirstOrDefault(c => string.Equals(c.Code, courseCode, StringComparison.OrdinalIgnoreCase))
             ?? courses.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(coAuthorIds) && selectedCourse != null)
+            coAuthors = await SuggestedCoAuthorsAsync(studentId, selectedCourse.Code);
         var model = new SubmitProposalViewModel
         {
             Title = title ?? "",
@@ -198,6 +211,13 @@ public class StudentController : Controller
         if (error != null) ModelState.AddModelError(nameof(model.CoAuthorIds), error);
         await SetGroupSubmissionCountAsync(model, coAuthors, studentId, model.CourseCode);
         return View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> SuggestedCoAuthors(string? courseCode)
+    {
+        var members = await SuggestedCoAuthorsAsync(User.GetUserId(), courseCode);
+        return Json(members.Select(member => new { idNumber = member.IdNumber, fullName = member.FullName }));
     }
 
     // Shared by the Submit GET and every failed POST path: one capacity contract for the V2 UI.
@@ -512,6 +532,7 @@ public class StudentController : Controller
         ViewBag.Limits = SimilarityLimits.CreateSettings();
         ViewBag.Course = await _db.Courses.AsNoTracking().Include(c => c.Faculty)
             .FirstOrDefaultAsync(c => c.Code == proposal.CourseCode);
+        ViewBag.GroupMembers = ProposalGrouping.MembersForProposal(all, proposal);
         return View(proposal);
     }
 
@@ -805,6 +826,30 @@ public class StudentController : Controller
             .Include(proposal => proposal.CoAuthors)
             .Where(proposal => !proposal.IsDeleted)
             .ToListAsync();
+
+    // Use the most recent same-course proposal involving this student to recover the group's
+    // existing roster. The returned list excludes the current student and can still be edited.
+    private async Task<List<User>> SuggestedCoAuthorsAsync(int studentId, string? courseCode)
+    {
+        if (string.IsNullOrWhiteSpace(courseCode)) return new List<User>();
+
+        var courseProposals = await _db.Proposals
+            .AsNoTracking()
+            .Include(proposal => proposal.Student)
+            .Include(proposal => proposal.CoAuthors)
+            .Where(proposal => !proposal.IsDeleted && proposal.CourseCode == courseCode)
+            .OrderByDescending(proposal => proposal.SubmittedAt)
+            .ToListAsync();
+
+        var latestForStudent = courseProposals.FirstOrDefault(proposal =>
+            proposal.StudentId == studentId || proposal.CoAuthors.Any(member => member.Id == studentId));
+        if (latestForStudent == null) return new List<User>();
+
+        return ProposalGrouping.MembersForProposal(courseProposals, latestForStudent)
+            .Where(member => member.Id != studentId && member.Role == UserRole.Student && !member.IsDeleted)
+            .Take(MaxCoAuthors)
+            .ToList();
+    }
 
     // The consolidated group for a submission/edit: same member set or same submitting student,
     // expanded transitively. Every proposal record stays separate.

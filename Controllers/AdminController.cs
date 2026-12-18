@@ -28,8 +28,8 @@ public class AdminController : Controller
     {
         ViewBag.Students = await _db.Users.CountAsync(u => u.Role == UserRole.Student && !u.IsDeleted);
         ViewBag.Faculty = await _db.Users.CountAsync(u => u.Role == UserRole.Faculty && !u.IsDeleted);
-        ViewBag.Archives = await _db.ArchivePapers.CountAsync(a => !a.IsDeleted);
-        ViewBag.Proposals = await _db.Proposals.CountAsync(p => !p.IsDeleted);
+        ViewBag.Archives = await _db.ArchivePapers.CountAsync(a => !a.IsDeleted && a.ProposalId == null);
+        ViewBag.Proposals = await _db.Proposals.CountAsync(p => !p.IsDeleted && p.Status == ProposalStatus.Approved);
         ViewBag.Limits = SimilarityLimits.CreateSettings();
         return View();
     }

@@ -5,13 +5,7 @@
 <section class="v2-admin-page">
     <header class="v2-section-head">
         <div>
-            <span class="v2-eyebrow">Department admin</span>
             <h1>Admin Dashboard</h1>
-            <p>Manage accounts and the historical archive. Similarity limits are fixed in the backend.</p>
-        </div>
-        <div class="v2-action-row">
-            <a class="v2-primary-action" asp-action="CreateUser">Create user</a>
-            <a class="v2-secondary-action" asp-action="AddArchive">Add archive paper</a>
         </div>
     </header>
 
@@ -19,29 +13,25 @@
         <article class="v2-stat-card">
             <span>Students</span>
             <strong>@ViewBag.Students</strong>
-            <small>Active student accounts</small>
         </article>
         <article class="v2-stat-card">
             <span>Faculty / Advisers</span>
             <strong>@ViewBag.Faculty</strong>
-            <small>Active faculty accounts</small>
         </article>
         <article class="v2-stat-card">
             <span>Archived papers</span>
             <strong>@ViewBag.Archives</strong>
-            <small>Entries used in similarity checks</small>
         </article>
         <article class="v2-stat-card">
-            <span>Proposals</span>
+            <span>Approved proposals</span>
             <strong>@ViewBag.Proposals</strong>
-            <small>Live student proposals</small>
         </article>
     </div>
 
     <div class="v2-info-panel">
         <h2>Maximum allowed similarity</h2>
         <p>
-            The research title, the abstract and the full manuscript are each checked separately against the historical archive.
+            The research title, the brief summary, and the full manuscript are each checked separately against the archived capstones.
             A result above its limit is flagged for manual examination by the adviser.
         </p>
         <div class="v2-limit-row">
@@ -57,17 +47,6 @@
                 <span>Full manuscript (PDF)</span>
                 <strong>@(limits.PdfThreshold)%</strong>
             </div>
-        </div>
-        <p class="v2-detail-note">These limits are fixed in the backend and cannot be changed from the Admin interface.</p>
-    </div>
-
-    <div class="v2-info-panel">
-        <h2>Quick actions</h2>
-        <div class="v2-action-row">
-            <a class="v2-primary-action" asp-action="Users">Manage users</a>
-            <a class="v2-primary-action" asp-action="Archives">Manage archive</a>
-            <a class="v2-secondary-action" asp-action="DeletedUsers">Deleted users</a>
-            <a class="v2-secondary-action" asp-action="DeletedArchives">Deleted titles</a>
         </div>
     </div>
 </section>

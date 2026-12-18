@@ -26,6 +26,7 @@
     var checkReplacement = form.querySelector('[data-check-replacement]');
     var studentId = page.getAttribute('data-student-id');
     var searchUrl = page.getAttribute('data-search-url');
+    var suggestedMembersUrl = page.getAttribute('data-suggested-members-url');
     var checkUrl = page.getAttribute('data-check-url');
     var selected = Object.create(null);
     var selectedCandidate = null;
@@ -187,10 +188,18 @@
 
     var courseSelect = form.querySelector('[data-course-select]');
     var adviserInput = form.querySelector('[data-course-adviser]');
-    if (courseSelect && adviserInput) {
+    if (courseSelect) {
         courseSelect.addEventListener('change', function () {
             var option = courseSelect.options[courseSelect.selectedIndex];
-            adviserInput.value = option && option.getAttribute('data-faculty') ? option.getAttribute('data-faculty') : 'Assigned course adviser';
+            if (adviserInput) {
+                adviserInput.value = option && option.getAttribute('data-faculty') ? option.getAttribute('data-faculty') : 'Assigned course adviser';
+            }
+            if (suggestedMembersUrl) {
+                fetch(suggestedMembersUrl + '?courseCode=' + encodeURIComponent(courseSelect.value), { credentials: 'same-origin' })
+                    .then(function (response) { return response.ok ? response.json() : []; })
+                    .then(function (members) { setMembers(members, false); })
+                    .catch(function () { });
+            }
         });
     }
 
@@ -268,8 +277,8 @@
         if (faculty && metadata.facultyId != null) faculty.value = String(metadata.facultyId);
         if (Array.isArray(metadata.members)) {
             setMembers(metadata.members, false);
-        } else {
-            memberIds.value = metadata.coAuthorIds || '';
+        } else if (parseIds(metadata.coAuthorIds).length) {
+            memberIds.value = metadata.coAuthorIds;
             return findByIds(parseIds(memberIds.value)).then(function (members) { setMembers(members, false); });
         }
         return Promise.resolve();

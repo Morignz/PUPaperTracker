@@ -30,7 +30,6 @@
                 <div class="sr-field">
                     <label asp-for="Authors">Authors <span aria-hidden="true">*</span></label>
                     <input asp-for="Authors" autocomplete="off" required readonly value="@me" data-authors-display />
-                    <small>You are the main author. Add group members below to include them as co-authors.</small>
                     <span asp-validation-for="Authors" class="sr-field-error"></span>
                 </div>
                 <div class="sr-field">
@@ -67,7 +66,6 @@
                         </div>
                         <p class="sr-member-feedback" data-member-feedback aria-live="polite"></p>
                     </div>
-                    <small>Optional. Add up to four group members by student ID. This is the same member selector used for proposals.</small>
                     <span asp-validation-for="CoAuthorIds" class="sr-field-error"></span>
                 </div>
 
@@ -75,7 +73,7 @@
                 <div class="sr-field">
                     <label asp-for="PdfFile">PDF file <span aria-hidden="true">*</span></label>
                     <input asp-for="PdfFile" type="file" accept=".pdf,application/pdf" required />
-                    <small>PDF only · up to 20 MB. Text-based PDFs work best for similarity checks.</small>
+                    <small>PDF only · up to 20 MB.</small>
                     <span asp-validation-for="PdfFile" class="sr-field-error"></span>
                 </div>
             </section>

@@ -4,7 +4,7 @@
     var capacity = ViewBag.Capacity as GroupCapacityViewModel ?? new GroupCapacityViewModel();
     var limits = ViewBag.Limits as AppSetting;
     var canEdit = ViewBag.CanEdit == true;
-    var authors = Model.GetAuthors();
+    var authors = ViewBag.GroupMembers as List<User> ?? Model.GetAuthors();
     var matches = Model.Matches ?? new List<SimilarityMatch>();
     var adviserName = Model.Faculty?.FullName ?? "Assigned course adviser";
     var responseClass = Model.AdviserStatus == RequestStatus.Rejected ? "is-rejected"
@@ -90,7 +90,10 @@
                         }
                         else
                         {
-                            <a class="v2-text-action" asp-controller="Document" asp-action="Download" asp-route-file="@Model.FileName" target="_blank" rel="noopener">Open my document &rarr;</a>
+                            <div class="v2-document-attachment">
+                                <span class="v2-document-attachment-name">@Model.FileName</span>
+                                <a class="v2-secondary-action is-small" asp-controller="Document" asp-action="Download" asp-route-file="@Model.FileName" target="_blank" rel="noopener">Open document</a>
+                            </div>
                         }
                     </dd>
                 </div>
@@ -104,7 +107,7 @@
                 <div>
                     <dt>Group capacity (@(string.IsNullOrWhiteSpace(Model.CourseCode) ? "all" : Model.CourseCode))</dt>
                     <dd>
-                        @capacity.Count / @capacity.Limit proposals used · @capacity.Remaining slot@(capacity.Remaining == 1 ? "" : "s") remaining
+                        @capacity.Count / @capacity.Limit proposals used
                         <small class="v2-detail-note">@capacity.Message</small>
                     </dd>
                 </div>

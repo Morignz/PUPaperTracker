@@ -17,9 +17,8 @@
 <section class="v2-repo-page" data-repository-page>
     <header class="v2-section-head">
         <div>
-            <span class="v2-eyebrow">Historical archive</span>
             <h1>Capstone Repository</h1>
-            <p>Search finished capstone papers by title, author, abstract, or year. Near matches are included.</p>
+            <p>Search finished capstone papers by title, author, abstract, or year.</p>
         </div>
         <div class="v2-action-row">
             @if (canUpload)
@@ -46,11 +45,11 @@
                 </select>
             </div>
             <div class="v2-field-small">
-                <label for="v2-repo-year-from">Year from</label>
+                <label for="v2-repo-year-from">Year</label>
                 <input id="v2-repo-year-from" name="yearFrom" type="number" min="1900" max="2100" class="v2-input" value="@yearFrom" placeholder="Any" />
             </div>
             <div class="v2-field-small">
-                <label for="v2-repo-year-to">Year to</label>
+                <label for="v2-repo-year-to">Year to (optional)</label>
                 <input id="v2-repo-year-to" name="yearTo" type="number" min="1900" max="2100" class="v2-input" value="@yearTo" placeholder="Any" />
             </div>
             <div class="v2-filter-actions">

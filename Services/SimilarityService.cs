@@ -36,8 +36,8 @@ public class SimilarityService
     // Fixed in SimilarityLimits and not editable from the Admin interface.
     public Task<AppSetting> GetLimitsAsync() => Task.FromResult(SimilarityLimits.CreateSettings());
 
-    // Runs three SEPARATE checks against the historical archive (papers uploaded by the admin
-    // + titles approved by advisers): the research title, the abstract and the full manuscript (PDF text).
+    // Runs three separate checks against finished papers in the Capstone Repository.
+    // Approved proposal records are intentionally excluded from similarity comparisons.
     // A check that goes ABOVE its own limit is flagged for manual examination by the adviser.
     // Proposals that are pending or being revised are not compared, because they are not approved.
     public async Task<PaperCheckResult> CheckPaperAsync(string title, string? abstractText, string text)
@@ -123,7 +123,7 @@ public class SimilarityService
             .ToList();
     }
 
-    // Compares only a title against the titles in the historical archive (typos are tolerated)
+    // Compares only a title against finished repository-paper titles (typos are tolerated).
     public async Task<List<SimilarityMatch>> CheckTitleAsync(string title)
     {
         var limits = SimilarityLimits.CreateSettings();

@@ -10,11 +10,10 @@
 <section class="v2-admin-page">
     <header class="v2-section-head">
         <div>
-            <span class="v2-eyebrow">Historical archive</span>
             <h1>Archive Management</h1>
             <p>
                 Finished papers uploaded by the admin are listed in the Capstone Repository and used in similarity checks.
-                Titles approved by advisers are also recorded for similarity checks only.
+                Adviser-approved proposals remain in proposal history.
             </p>
         </div>
         <div class="v2-action-row">
@@ -108,7 +107,7 @@
                                             <a class="v2-secondary-action is-small" asp-controller="Document" asp-action="Download" asp-route-file="@a.FileName" target="_blank" rel="noopener">Open PDF</a>
                                         }
                                         <form asp-action="DeleteArchive" asp-route-id="@a.Id" method="post"
-                                              onsubmit="return confirm('Move this title to Deleted titles? It will leave the repository and the similarity checks. If it is an approved title, the proposal of the student is hidden too. You can restore it later.');">
+                                              onsubmit="return confirm('Move this title to Deleted titles? You can restore it later. If it is an approved title, the linked proposal will also be hidden from student and faculty views.');">
                                             <button type="submit" class="v2-secondary-action is-small is-danger">Delete</button>
                                         </form>
                                     </div>

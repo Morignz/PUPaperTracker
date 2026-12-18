@@ -4,13 +4,13 @@ using PUPaperTracker.Helpers;
 
 namespace PUPaperTracker.Services;
 
-// One archive paper, prepared once so that comparing is fast.
-// Id is the stable archive record id; IsRepository is true for finished repository papers.
+// One finished repository paper, prepared once so that comparing is fast.
+// Approved proposal records remain archived but are not comparison inputs.
 public record CachedPaper(int Id, string Title, bool Approved, bool IsRepository, List<string> TitleWords,
                           HashSet<int> AbstractShingles, HashSet<int> TextShingles);
 
-// Keeps the prepared historical archive in memory. Without it, every submission would read the full text
-// of every archive paper from the database and cut it into phrases again. The archive is rebuilt
+// Keeps prepared repository papers in memory. Without it, every submission would read the full text
+// of every finished paper and cut it into phrases again. The cache is rebuilt
 // automatically after Invalidate() is called, which happens whenever the archive changes.
 public class ArchiveCache
 {
@@ -37,15 +37,15 @@ public class ArchiveCache
 
             var version = Volatile.Read(ref _version);
             var rows = await db.ArchivePapers.AsNoTracking()
-                .Where(a => !a.IsDeleted)
+                .Where(a => !a.IsDeleted && a.ProposalId == null)
                 .Select(a => new { a.Id, a.Title, a.Abstract, a.ExtractedText, a.ProposalId })
                 .ToListAsync();
 
             var built = rows.Select(a => new CachedPaper(
                 a.Id,
                 a.Title,
-                a.ProposalId != null,
-                a.ProposalId == null,
+                false,
+                true,
                 TextMatch.Keywords(a.Title),
                 TextMatch.ShingleHashes(a.Abstract ?? ""),
                 TextMatch.ShingleHashes(a.ExtractedText))).ToList();
