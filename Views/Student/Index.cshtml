@@ -51,7 +51,7 @@
                 @if (group.HasApproved)
                 {
                     <div class="v2-resubmit-notice is-approved" role="status">
-                        Your group already has an approved proposal. All other proposals in this group are locked and cannot be edited or resubmitted.
+                        This research group has an approved proposal. Editing and resubmission are locked for the group.
                     </div>
                 }
                 else if (group.CanResubmit)
@@ -81,6 +81,14 @@
                                     <span class="@(proposal.FlagAbstract ? "is-flagged" : "")">Abstract @proposal.AbstractPercent.ToString("F2")%</span>
                                     <span class="@(proposal.FlagPdf ? "is-flagged" : "")">Manuscript @proposal.PdfPercent.ToString("F2")%</span>
                                 </div>
+                                @if (group.HasApproved)
+                                {
+                                    <p class="v2-lock-message @(proposal.Status == ProposalStatus.Approved ? "is-approved" : "")" role="status">
+                                        @(proposal.Status == ProposalStatus.Approved
+                                            ? ProposalGrouping.ApprovedProposalMessage
+                                            : ProposalGrouping.GroupLockedMessage)
+                                    </p>
+                                }
                             </div>
                             <div class="v2-proposal-statuses">
                                 <span class="v2-status-pill">@proposal.Status</span>

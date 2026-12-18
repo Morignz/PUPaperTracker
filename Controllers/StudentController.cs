@@ -36,44 +36,54 @@ public class StudentController : Controller
         _logger = logger;
     }
 
-    // Student portal home: proposals I wrote or co-wrote
+    // Student portal home: proposals I wrote or co-wrote, grouped by the shared group identity.
     public async Task<IActionResult> Index()
     {
         var id = User.GetUserId();
-        var proposals = await _db.Proposals
+        var all = await _db.Proposals
             .Include(p => p.Faculty).Include(p => p.Student).Include(p => p.CoAuthors)
-            .Where(p => !p.IsDeleted && (p.StudentId == id || p.CoAuthors.Any(c => c.Id == id)))
-            .OrderByDescending(p => p.SubmittedAt).ToListAsync();
-        var groups = proposals.GroupBy(p => GroupSignature(p.GetAuthors())).ToList();
+            .Where(p => !p.IsDeleted).OrderByDescending(p => p.SubmittedAt).ToListAsync();
         var editableIds = new HashSet<int>();
-        ViewBag.ProposalGroups = groups
-            .Select(group =>
+        var groupModels = new List<StudentProposalGroupViewModel>();
+        foreach (var groupProposals in ProposalGrouping.BuildGroups(all))
+        {
+            var visible = groupProposals
+                .Where(p => p.StudentId == id || p.CoAuthors.Any(c => c.Id == id))
+                .ToList();
+            if (visible.Count == 0) continue;
+
+            // Header lists the members that appear on this student's own proposals in the group.
+            var members = visible.SelectMany(p => p.GetAuthors())
+                .GroupBy(a => a.Id).Select(g => g.First())
+                .OrderBy(a => a.FullName).ToList();
+            // Capacity covers the whole consolidated group, including proposals of the same submitter.
+            var capacity = ProposalGrouping.CapacityFor(groupProposals);
+            foreach (var proposal in visible.Where(p => !capacity.HasApproved && p.StudentId == id
+                && (p.Status == ProposalStatus.RevisionRequested
+                    || (capacity.CanResubmit && ProposalGrouping.IsAdviserRejection(p)))))
+                editableIds.Add(proposal.Id);
+
+            groupModels.Add(new StudentProposalGroupViewModel
             {
-                var groupProposals = group.ToList();
-                var members = groupProposals.First().GetAuthors().OrderBy(a => a.FullName).ToList();
-                // Same capacity calculation as the Submit page and proposal details (one shared contract).
-                var capacity = CapacityFor(groupProposals);
-                foreach (var proposal in groupProposals.Where(p => !capacity.HasApproved && p.StudentId == id
-                    && (p.Status == ProposalStatus.RevisionRequested
-                        || (capacity.CanResubmit && IsAdviserRejection(p)))))
-                    editableIds.Add(proposal.Id);
-                return new StudentProposalGroupViewModel
-                {
-                    Members = members,
-                    ProposalCount = groupProposals.Count,
-                    CoAuthorIds = string.Join(", ", members.Where(a => a.Id != id).Select(a => a.IdNumber)),
-                    AllRejected = capacity.AllRejected,
-                    CanResubmit = capacity.CanResubmit,
-                    HasApproved = capacity.HasApproved,
-                    RejectionCount = capacity.RejectionCount,
-                    Capacity = capacity,
-                    Proposals = groupProposals.OrderByDescending(p => p.SubmittedAt).ToList()
-                };
-            })
+                Members = members,
+                ProposalCount = groupProposals.Count,
+                CoAuthorIds = string.Join(", ", members.Where(a => a.Id != id).Select(a => a.IdNumber)),
+                AllRejected = capacity.AllRejected,
+                CanResubmit = capacity.CanResubmit,
+                HasApproved = capacity.HasApproved,
+                RejectionCount = capacity.RejectionCount,
+                Capacity = capacity,
+                Proposals = visible.OrderByDescending(p => p.SubmittedAt).ToList()
+            });
+        }
+        ViewBag.ProposalGroups = groupModels
             .OrderBy(group => group.Members.FirstOrDefault()?.FullName)
             .ToList();
         ViewBag.EditableProposalIds = editableIds;
-        return View(proposals);
+        return View(await _db.Proposals
+            .Include(p => p.Faculty).Include(p => p.Student).Include(p => p.CoAuthors)
+            .Where(p => !p.IsDeleted && (p.StudentId == id || p.CoAuthors.Any(c => c.Id == id)))
+            .OrderByDescending(p => p.SubmittedAt).ToListAsync());
     }
 
     // The standalone checker reads the archive and returns its result without saving a proposal.
@@ -155,37 +165,13 @@ public class StudentController : Controller
         return View(model);
     }
 
-    // The group signature is the exact set of members, independent of the order they were entered.
-    private static GroupCapacityViewModel CapacityFor(IReadOnlyCollection<Proposal> group)
-    {
-        var hasApproved = group.Any(p => p.Status == ProposalStatus.Approved);
-        var rejectionCount = group.Count(IsAdviserRejection);
-        return new GroupCapacityViewModel
-        {
-            Count = group.Count,
-            RejectionCount = rejectionCount,
-            HasApproved = hasApproved,
-            // Only actual adviser rejections count. An approved or revision-requested proposal
-            // is an unrelated status and must never help unlock resubmission.
-            AllRejected = !hasApproved
-                && group.Count >= MaxGroupProposals
-                && rejectionCount >= RequiredRejections
-                && rejectionCount == group.Count
-        };
-    }
-
-    // A proposal is a rejection only when its adviser response is Rejected on a live attempt.
-    // Approved and revision-requested proposals are separate workflow states, not rejections.
-    private static bool IsAdviserRejection(Proposal proposal) =>
-        proposal.AdviserStatus == RequestStatus.Rejected
-        && proposal.Status is not (ProposalStatus.Approved or ProposalStatus.RevisionRequested);
-
     // Shared by the Submit GET and every failed POST path: one capacity contract for the V2 UI.
     private async Task SetGroupSubmissionCountAsync(SubmitProposalViewModel model,
         IReadOnlyCollection<User> coAuthors, int studentId)
     {
         var me = await _db.Users.AsNoTracking().FirstAsync(u => u.Id == studentId);
-        model.Capacity = CapacityFor(await GroupProposalsAsync(new[] { me }.Concat(coAuthors)));
+        model.Capacity = ProposalGrouping.CapacityFor(
+            await GroupProposalsAsync(new[] { me }.Concat(coAuthors), studentId));
         ViewBag.Capacity = model.Capacity;
     }
 
@@ -203,10 +189,9 @@ public class StudentController : Controller
         if (coError != null)
             ModelState.AddModelError(nameof(model.CoAuthorIds), coError);
 
-        var group = await GroupProposalsAsync(new[] { me }.Concat(coAuthors));
-        if (coError == null && CapacityFor(group).HasApproved)
-            ModelState.AddModelError(nameof(model.CoAuthorIds),
-                "Your group already has an approved proposal.");
+        var group = await GroupProposalsAsync(new[] { me }.Concat(coAuthors), studentId);
+        if (coError == null && ProposalGrouping.GroupHasApproved(group))
+            ModelState.AddModelError(nameof(model.CoAuthorIds), ProposalGrouping.GroupLockedMessage);
         else if (coError == null && group.Count >= MaxGroupProposals)
             ModelState.AddModelError(nameof(model.CoAuthorIds),
                 "This research group has reached the three-proposal limit.");
@@ -214,7 +199,7 @@ public class StudentController : Controller
         if (!ModelState.IsValid)
         {
             await LoadFacultyAsync();
-            model.Capacity = CapacityFor(group);
+            model.Capacity = ProposalGrouping.CapacityFor(group);
             ViewBag.Capacity = model.Capacity;
             return View(model);
         }
@@ -246,16 +231,16 @@ public class StudentController : Controller
 
         // Recalculate capacity from the database immediately before saving, so two tabs or a repeated
         // click cannot create a fourth proposal for the same group.
-        var latestGroup = await GroupProposalsAsync(new[] { me }.Concat(coAuthors));
-        if (CapacityFor(latestGroup).HasApproved || latestGroup.Count >= MaxGroupProposals)
+        var latestGroup = await GroupProposalsAsync(new[] { me }.Concat(coAuthors), studentId);
+        if (ProposalGrouping.GroupHasApproved(latestGroup) || latestGroup.Count >= MaxGroupProposals)
         {
             _pdf.Delete(storedName);
             ModelState.AddModelError(nameof(model.CoAuthorIds),
-                CapacityFor(latestGroup).HasApproved
-                    ? "Your group already has an approved proposal."
+                ProposalGrouping.GroupHasApproved(latestGroup)
+                    ? ProposalGrouping.GroupLockedMessage
                     : "This research group has reached the three-proposal limit.");
             await LoadFacultyAsync();
-            model.Capacity = CapacityFor(latestGroup);
+            model.Capacity = ProposalGrouping.CapacityFor(latestGroup);
             ViewBag.Capacity = model.Capacity;
             return View(model);
         }
@@ -337,14 +322,17 @@ public class StudentController : Controller
         if (coError != null)
             ModelState.AddModelError(nameof(model.CoAuthorIds), coError);
 
-        // Moving a proposal into another group must not push that group past the three-proposal limit.
+        // Moving a proposal into another group must not push that group past the three-proposal limit,
+        // and must not join a group that already has an approved proposal.
         if (coError == null)
         {
             var newMembers = new[] { proposal.Student! }.Concat(coAuthors).ToList();
             if (GroupSignature(newMembers) != GroupSignature(proposal.GetAuthors()))
             {
-                var newGroup = await GroupProposalsAsync(newMembers);
-                if (newGroup.Count >= MaxGroupProposals)
+                var newGroup = await GroupProposalsAsync(newMembers, proposal.StudentId);
+                if (ProposalGrouping.GroupHasApproved(newGroup))
+                    ModelState.AddModelError(nameof(model.CoAuthorIds), ProposalGrouping.GroupLockedMessage);
+                else if (newGroup.Count >= MaxGroupProposals)
                     ModelState.AddModelError(nameof(model.CoAuthorIds),
                         "This research group has reached the three-proposal limit.");
             }
@@ -377,16 +365,18 @@ public class StudentController : Controller
             return View("Submit", model);
         }
 
-        // Recheck the limit immediately before saving when the member set changed.
+        // Recheck the group lock and limit immediately before saving when the member set changed.
         var latestMembers = new[] { proposal.Student! }.Concat(coAuthors).ToList();
         if (GroupSignature(latestMembers) != GroupSignature(proposal.GetAuthors()))
         {
-            var latestGroup = await GroupProposalsAsync(latestMembers);
-            if (latestGroup.Count >= MaxGroupProposals)
+            var latestGroup = await GroupProposalsAsync(latestMembers, proposal.StudentId);
+            if (ProposalGrouping.GroupHasApproved(latestGroup) || latestGroup.Count >= MaxGroupProposals)
             {
                 _pdf.Delete(storedName);
                 ModelState.AddModelError(nameof(model.CoAuthorIds),
-                    "This research group has reached the three-proposal limit.");
+                    ProposalGrouping.GroupHasApproved(latestGroup)
+                        ? ProposalGrouping.GroupLockedMessage
+                        : "This research group has reached the three-proposal limit.");
                 model.Capacity = await PrepareEditAsync(proposal);
                 return View("Submit", model);
             }
@@ -439,13 +429,14 @@ public class StudentController : Controller
             .FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted && (p.StudentId == studentId || p.CoAuthors.Any(c => c.Id == studentId)));
         if (proposal == null) return NotFound();
 
-        var group = await GroupProposalsAsync(proposal.GetAuthors());
-        var capacity = CapacityFor(group);
+        var all = await AllGroupProposalsAsync();
+        var group = ProposalGrouping.GroupForProposal(all, proposal);
+        var capacity = ProposalGrouping.CapacityFor(group);
         ViewBag.CanEdit = !capacity.HasApproved
             && proposal.Status != ProposalStatus.Approved
             && proposal.StudentId == studentId
             && (proposal.Status == ProposalStatus.RevisionRequested
-                || (capacity.CanResubmit && IsAdviserRejection(proposal)));
+                || (capacity.CanResubmit && ProposalGrouping.IsAdviserRejection(proposal)));
         ViewBag.Capacity = capacity;
         ViewBag.Limits = await _sim.GetLimitsAsync();
         return View(proposal);
@@ -632,7 +623,8 @@ public class StudentController : Controller
         var (coAuthors, error) = await FindCoAuthorsAsync(coAuthorIds, me.IdNumber);
         if (error != null) return BadRequest(new { message = error });
 
-        var capacity = CapacityFor(await GroupProposalsAsync(new[] { me }.Concat(coAuthors)));
+        var capacity = ProposalGrouping.CapacityFor(
+            await GroupProposalsAsync(new[] { me }.Concat(coAuthors), studentId));
         return Json(new
         {
             capacity.Count,
@@ -694,27 +686,25 @@ public class StudentController : Controller
             FullName = user.FullName
         }).ToList();
 
-    // Group identity is the exact set of user records, normalized so member order does not matter.
+    // The member-set signature used only to detect whether an edit changed the member set.
     private static string GroupSignature(IEnumerable<User> users) =>
-        string.Join(",", users.Select(user => user.Id).Distinct().OrderBy(id => id));
+        ProposalGrouping.MemberSignature(users);
 
-    // Counts all non-deleted proposals belonging to this exact member set, so a reordered group
-    // cannot create an extra slot. The includes make GetAuthors() reliable for in-memory and EF providers.
-    private async Task<List<Proposal>> GroupProposalsAsync(IEnumerable<User> members)
-    {
-        var signature = GroupSignature(members);
-        var proposals = await _db.Proposals
+    // All non-deleted proposals with authors loaded, so group identity always uses stable student IDs.
+    private Task<List<Proposal>> AllGroupProposalsAsync() =>
+        _db.Proposals
             .Include(proposal => proposal.Student)
             .Include(proposal => proposal.CoAuthors)
             .Where(proposal => !proposal.IsDeleted)
             .ToListAsync();
 
-        return proposals.Where(proposal => proposal.Student != null
-            && GroupSignature(proposal.GetAuthors()) == signature).ToList();
+    // The consolidated group for a submission/edit: same member set or same submitting student,
+    // expanded transitively. Every proposal record stays separate.
+    private async Task<List<Proposal>> GroupProposalsAsync(IEnumerable<User> members, int submitterId)
+    {
+        var all = await AllGroupProposalsAsync();
+        return ProposalGrouping.GroupForSubmission(all, members.Select(m => m.Id), submitterId);
     }
-
-    private async Task<int> GroupProposalCountAsync(IEnumerable<User> members) =>
-        (await GroupProposalsAsync(members)).Count;
 
     private static string NormalizeSource(string? source) => source?.ToLowerInvariant() switch
     {
@@ -771,12 +761,13 @@ public class StudentController : Controller
         if (proposal.Status == ProposalStatus.Approved) return null;
 
         // Once any proposal of this group is approved, every other proposal is locked.
-        var group = await GroupProposalsAsync(proposal.GetAuthors());
-        var capacity = CapacityFor(group);
+        // This also overrides the three-rejection resubmission allowance.
+        var group = await GroupProposalsAsync(proposal.GetAuthors(), proposal.StudentId);
+        var capacity = ProposalGrouping.CapacityFor(group);
         if (capacity.HasApproved) return null;
 
         if (proposal.Status == ProposalStatus.RevisionRequested) return proposal;
-        if (!IsAdviserRejection(proposal)) return null;
+        if (!ProposalGrouping.IsAdviserRejection(proposal)) return null;
         return capacity.CanResubmit ? proposal : null;
     }
 
@@ -785,7 +776,8 @@ public class StudentController : Controller
         await LoadFacultyAsync();
         ViewBag.Editing = proposal;
         ViewBag.Limits = await _sim.GetLimitsAsync();
-        var capacity = CapacityFor(await GroupProposalsAsync(proposal.GetAuthors()));
+        var capacity = ProposalGrouping.CapacityFor(
+            await GroupProposalsAsync(proposal.GetAuthors(), proposal.StudentId));
         ViewBag.Capacity = capacity;
         return capacity;
     }

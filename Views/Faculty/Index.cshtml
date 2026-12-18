@@ -1,45 +1,137 @@
-@model List<Proposal>
-@{ ViewData["Title"] = "Faculty Dashboard"; }
-<h2>Faculty Dashboard</h2>
-<p class="text-muted mt-2">
-    Proposals that students sent to you. Proposals marked <span class="badge bg-danger">Flagged</span> went above a similarity limit
-    and need your manual examination.
-</p>
+@model List<FacultyProposalGroupViewModel>
+@{
+    ViewData["Title"] = "Faculty Dashboard";
+    var filter = ViewBag.Filter as string ?? "all";
+}
+<section class="v2-faculty-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Faculty workspace</span>
+            <h1>Faculty Dashboard</h1>
+            <p>
+                Proposals that students sent to you, grouped by research group. Proposals with the same members (in any order)
+                or the same submitting student appear together, but each proposal keeps its own status and history.
+            </p>
+        </div>
+        <div class="v2-action-row">
+            <a class="v2-secondary-action" asp-action="TitleCheck">Title Check</a>
+            <a class="v2-primary-action" asp-action="Repository">Capstone Repository</a>
+        </div>
+    </header>
 
-@if (!Model.Any())
-{
-    <p class="text-muted">No proposals have been sent to you yet.</p>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table align-middle">
-            <thead>
-                <tr>
-                    <th>ID numbers</th><th>Authors</th><th>Title</th><th>Submitted</th><th>Similarity checks</th>
-                    <th>Status</th><th>Your response</th><th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var p in Model)
-                {
-                    <tr>
-                        <td><partial name="_AuthorIds" model="p" /></td>
-                        <td><partial name="_AuthorNames" model="p" /></td>
-                        <td>@p.Title</td>
-                        <td class="text-nowrap">@p.SubmittedAt.ToString("yyyy-MM-dd HH:mm")</td>
-                        <td><partial name="_SimilarityBadges" model="p" /></td>
-                        <td><partial name="_StatusBadge" model="p.Status" /></td>
-                        <td>@p.AdviserStatus</td>
-                        <td>
-                            @if (p.AdviserStatus != RequestStatus.Rejected)
-                            {
-                                <a class="btn btn-outline-primary btn-sm" asp-action="Review" asp-route-id="@p.Id">Open</a>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+    <div class="v2-stats-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+        <article class="v2-stat-card">
+            <span>Pending advisership requests</span>
+            <strong>@ViewBag.PendingRequests</strong>
+            <small>Proposals waiting for your accept or decline</small>
+        </article>
+        <article class="v2-stat-card">
+            <span>Research groups shown</span>
+            <strong>@Model.Count</strong>
+            <small>Consolidated group cards in this view</small>
+        </article>
     </div>
-}
+
+    <div class="v2-filter-chips" aria-label="Filter proposals">
+        <a class="v2-filter-chip @(filter == "all" ? "is-active" : "")" asp-action="Index">All groups</a>
+        <a class="v2-filter-chip @(filter == "requests" ? "is-active" : "")" asp-action="Index" asp-route-filter="requests">Advisership requests</a>
+        <a class="v2-filter-chip @(filter == "approved" ? "is-active" : "")" asp-action="Index" asp-route-filter="approved">Approved groups</a>
+        <a class="v2-filter-chip @(filter == "rejected" ? "is-active" : "")" asp-action="Index" asp-route-filter="rejected">Three rejections</a>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="v2-state-panel">
+            <h2>@(filter == "all" ? "No proposals yet" : "No groups match this filter")</h2>
+            <p>
+                @(filter == "all"
+                    ? "Proposals that students send to you will appear here as group cards."
+                    : "Try another filter to see your other research groups.")
+            </p>
+            @if (filter != "all")
+            {
+                <a class="v2-text-action" asp-action="Index">Show all groups</a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="v2-faculty-groups">
+            @foreach (var group in Model)
+            {
+                <article class="v2-faculty-group">
+                    <header class="v2-faculty-group-head">
+                        <div>
+                            <h2>@string.Join(", ", group.Members.Select(m => m.FullName))</h2>
+                            <p>@string.Join(" &middot; ", group.Members.Select(m => m.IdNumber))</p>
+                        </div>
+                        <div class="v2-faculty-group-meta">
+                            <span class="v2-badge is-neutral">@group.ProposalCount proposal@(group.ProposalCount == 1 ? "" : "s")</span>
+                            @if (group.HasApproved)
+                            {
+                                <span class="v2-badge is-approved">Approved group</span>
+                            }
+                            @if (group.AllRejected)
+                            {
+                                <span class="v2-badge is-danger">Three rejections reached</span>
+                            }
+                            else if (group.RejectionCount > 0)
+                            {
+                                <span class="v2-badge is-warning">@group.RejectionCount of @ProposalGrouping.RequiredRejections rejections</span>
+                            }
+                        </div>
+                    </header>
+
+                    <div class="v2-faculty-proposals">
+                        @foreach (var p in group.Proposals)
+                        {
+                            var responseClass = p.AdviserStatus == RequestStatus.Rejected ? "is-rejected"
+                                : p.AdviserStatus == RequestStatus.Accepted ? "is-accepted" : "";
+                            <article class="v2-faculty-proposal">
+                                <div class="v2-faculty-proposal-main">
+                                    <h3>@p.Title</h3>
+                                    <p>
+                                        Submitted @p.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
+                                        &middot; Main author: @(p.Student?.FullName ?? "Unknown")
+                                        &middot; Members: @string.Join(", ", p.GetAuthors().Select(a => a.FullName))
+                                    </p>
+                                    <div class="v2-faculty-proposal-meta">
+                                        <span class="v2-status-pill">@p.Status</span>
+                                        <span class="v2-response-pill @responseClass">@p.AdviserStatus</span>
+                                        <span class="v2-mini-metrics" style="margin-top:0;">
+                                            <span class="@(p.FlagTitle ? "is-flagged" : "")">Title @p.TitlePercent.ToString("F2")%</span>
+                                            <span class="@(p.FlagAbstract ? "is-flagged" : "")">Abstract @p.AbstractPercent.ToString("F2")%</span>
+                                            <span class="@(p.FlagPdf ? "is-flagged" : "")">Manuscript @p.PdfPercent.ToString("F2")%</span>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="v2-faculty-proposal-actions">
+                                    @if (p.AdviserStatus == RequestStatus.Pending)
+                                    {
+                                        <form asp-action="Respond" asp-route-id="@p.Id" method="post">
+                                            <input type="hidden" name="accept" value="true" />
+                                            <button type="submit" class="v2-primary-action is-small">Accept</button>
+                                        </form>
+                                        <form asp-action="Respond" asp-route-id="@p.Id" method="post"
+                                              onsubmit="return confirm('Decline this advisership request? The student will need to choose another adviser.');">
+                                            <input type="hidden" name="accept" value="false" />
+                                            <button type="submit" class="v2-secondary-action is-small is-danger">Decline</button>
+                                        </form>
+                                    }
+                                    @if (p.AdviserStatus != RequestStatus.Rejected)
+                                    {
+                                        <a class="v2-secondary-action is-small" asp-action="Review" asp-route-id="@p.Id">Open review</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="v2-locked-pill">Request declined</span>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>

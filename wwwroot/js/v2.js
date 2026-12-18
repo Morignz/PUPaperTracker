@@ -192,4 +192,28 @@
     document.querySelectorAll('.is-soon').forEach(function (link) {
         link.addEventListener('click', function (e) { e.preventDefault(); });
     });
+
+    // ---------- Admin / Faculty sidebar toggle (small screens) ----------
+    var sidebarToggle = document.querySelector('[data-sidebar-toggle]');
+    var sidebar = document.getElementById('v2-sidebar');
+    if (sidebarToggle && sidebar) {
+        sidebarToggle.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var open = sidebar.classList.toggle('is-open');
+            sidebarToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        document.addEventListener('click', function (e) {
+            if (sidebar.classList.contains('is-open') && !sidebar.contains(e.target)) {
+                sidebar.classList.remove('is-open');
+                sidebarToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && sidebar.classList.contains('is-open')) {
+                sidebar.classList.remove('is-open');
+                sidebarToggle.setAttribute('aria-expanded', 'false');
+                sidebarToggle.focus();
+            }
+        });
+    }
 })();

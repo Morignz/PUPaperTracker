@@ -93,11 +93,11 @@
 
             @if (Model.Status == ProposalStatus.Approved)
             {
-                <div class="v2-detail-notice is-success">Approved: this title is final and it is part of the Capstone Repository.</div>
+                <div class="v2-detail-notice is-success">@ProposalGrouping.ApprovedProposalMessage</div>
             }
             @if (capacity.HasApproved && Model.Status != ProposalStatus.Approved)
             {
-                <div class="v2-detail-notice is-warning">Your group already has an approved proposal. This proposal is locked and cannot be edited or resubmitted.</div>
+                <div class="v2-detail-notice is-warning">@ProposalGrouping.GroupLockedMessage</div>
             }
             @if (Model.Status == ProposalStatus.RevisionRequested && !capacity.HasApproved)
             {
@@ -117,7 +117,7 @@
                     }
                     else if (capacity.HasApproved)
                     {
-                        <span>Your group already has an approved proposal. This proposal is locked.</span>
+                        <span>@ProposalGrouping.GroupLockedMessage</span>
                     }
                     else if (capacity.CanResubmit)
                     {
