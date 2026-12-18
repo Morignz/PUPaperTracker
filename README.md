@@ -56,6 +56,7 @@ PUPaperTracker/
 ├── PUPaperTracker.csproj
 ├── PUPaperTracker.slnx
 ├── Program.cs
+├── README.md
 ├── appsettings.Development.json
 └── appsettings.json
 
