@@ -5,21 +5,8 @@ namespace PUPaperTracker.Data;
 
 public static class DbSeeder
 {
-    // Nothing is kept between runs: uploaded proposal documents are removed, like the data
-    public static void ClearUploads(string webRootPath)
-    {
-        var folder = Path.Combine(webRootPath, "uploads");
-        if (!Directory.Exists(folder)) return;
-
-        foreach (var pattern in new[] { "*.pdf", "*.docx" })
-            foreach (var file in Directory.GetFiles(folder, pattern))
-                File.Delete(file);
-    }
-
     public static void Seed(AppDbContext db)
     {
-        db.Database.EnsureCreated();   // prepares the in-memory store
-
         if (!db.Settings.Any())
             db.Settings.Add(new AppSetting { TitleThreshold = 45, AbstractThreshold = 45, PdfThreshold = 30 });
 

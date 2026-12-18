@@ -212,6 +212,13 @@ public class AdminController : Controller
         foreach (var p in proposals) _pdf.Delete(p.FileName);
         _db.Proposals.RemoveRange(proposals);
 
+        // SQL Server does not allow multiple cascading paths through User -> Proposal -> Notification.
+        // Remove this user's inbox records explicitly before deleting the account.
+        var notifications = await _db.ProposalNotifications
+            .Where(n => n.RecipientUserId == id)
+            .ToListAsync();
+        _db.ProposalNotifications.RemoveRange(notifications);
+
         _db.Users.Remove(user);
         await _db.SaveChangesAsync();
         return RedirectToAction(nameof(DeletedUsers));
