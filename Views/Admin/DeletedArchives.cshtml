@@ -1,16 +1,15 @@
 @model List<ArchivePaper>
 @{
-    ViewData["Title"] = "Deleted Titles";
+    ViewData["Title"] = "Deleted Papers";
 }
 <section class="v2-admin-page">
     <header class="v2-section-head">
         <div>
-            <h1>Deleted Titles</h1>
+            <h1>Deleted Papers</h1>
             <p>
-                Deleted titles are not shown in the repository and are not used in similarity checks.
-                Restore puts a title back in the historical archive. An approved title is also the proposal of a student:
-                while it is here the proposal is hidden from the student and the adviser. Restore brings the proposal back,
-                and Delete permanently deletes the proposal too. It cannot be undone.
+                Deleted papers are not shown in the repository and are not used in similarity checks.
+                Restore puts a title back in the historical archive. Approved titles are also student proposal records
+                and remain protected in proposal history.
             </p>
         </div>
         <div class="v2-action-row">
@@ -21,8 +20,8 @@
     @if (!Model.Any())
     {
         <div class="v2-state-panel">
-            <h2>No deleted titles</h2>
-            <p>Titles moved to Deleted titles will appear here.</p>
+            <h2>No deleted papers</h2>
+            <p>Papers moved to Deleted Papers will appear here.</p>
             <a class="v2-text-action" asp-action="Archives">Back to archive</a>
         </div>
     }
@@ -57,10 +56,17 @@
                                         <form asp-action="RestoreArchive" asp-route-id="@a.Id" method="post">
                                             <button type="submit" class="v2-secondary-action is-small">Restore</button>
                                         </form>
-                                        <form asp-action="DeleteArchivePermanently" asp-route-id="@a.Id" method="post"
-                                              onsubmit="return confirm('Permanently delete this title? For an approved title, the proposal of the student is deleted too. This cannot be undone.');">
-                                            <button type="submit" class="v2-primary-action is-small is-danger">Delete permanently</button>
-                                        </form>
+                                        @if (a.ProposalId == null)
+                                        {
+                                            <form asp-action="DeleteArchivePermanently" asp-route-id="@a.Id" method="post"
+                                                  onsubmit="return confirm('Permanently delete this uploaded paper? This cannot be undone.');">
+                                                <button type="submit" class="v2-primary-action is-small is-danger">Delete permanently</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="v2-badge is-neutral">Protected proposal history</span>
+                                        }
                                     </div>
                                 </td>
                             </tr>
