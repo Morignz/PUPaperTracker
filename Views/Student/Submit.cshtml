@@ -3,12 +3,17 @@
     var editing = ViewBag.Editing as Proposal;
     var isEdit = editing != null;
     ViewData["Title"] = isEdit ? "Edit and Resubmit" : "Submit for Review";
-    var faculty = (List<User>)ViewBag.Faculty;
+    var courses = Model.Courses != null && Model.Courses.Any()
+        ? Model.Courses
+        : (ViewBag.Courses as List<CourseOptionViewModel>) ?? new List<CourseOptionViewModel>();
     var capacity = ViewBag.Capacity as GroupCapacityViewModel ?? Model.Capacity ?? new GroupCapacityViewModel();
     var userId = User.GetUserId();
     var draftKey = isEdit ? $"pupaper.editDraft.{userId}.{editing!.Id}" : $"pupaper.submitDraft.{userId}";
-    var adviserLocked = isEdit && editing!.AdviserStatus == RequestStatus.Accepted;
-    var adviserName = isEdit ? faculty.FirstOrDefault(f => f.Id == editing!.FacultyId)?.FullName : null;
+    var courseLocked = isEdit && !string.IsNullOrWhiteSpace(editing!.CourseCode);
+    var selectedCourse = courses.FirstOrDefault(c => string.Equals(c.Code, Model.CourseCode, StringComparison.OrdinalIgnoreCase));
+    var adviserName = selectedCourse?.FacultyName
+        ?? (isEdit ? editing!.Faculty?.FullName : null)
+        ?? "Assigned course adviser";
     var transferFailed = Context.Request.Query["fileTransferUnavailable"].ToString() == "1";
     var confirmText = isEdit
         ? "Are you sure you want to submit this revised proposal? It will be checked again and, if it passes, sent back to your adviser."
@@ -55,9 +60,9 @@
         </details>
     }
 
-    @if (!faculty.Any())
+    @if (!courses.Any())
     {
-        <div class="sr-notice sr-notice-warning" role="alert">No faculty adviser / panelist accounts exist yet. Ask the department admin to create one.</div>
+        <div class="sr-notice sr-notice-warning" role="alert">No courses are available yet. Ask the department admin to set up a course and its faculty adviser.</div>
     }
     @if (transferFailed)
     {
@@ -69,7 +74,7 @@
          data-count="@capacity.Count" data-limit="@capacity.Limit" data-at-limit="@capacity.AtLimit.ToString().ToLowerInvariant()"
          data-all-rejected="@capacity.AllRejected.ToString().ToLowerInvariant()" data-is-edit="@isEdit.ToString().ToLowerInvariant()">
         <div class="v2-capacity-heading">
-            <strong>Submit capacity</strong>
+            <strong>Submit capacity @(string.IsNullOrWhiteSpace(capacity.CourseCode) ? "" : "· " + capacity.CourseCode)</strong>
             <span data-capacity-count>@capacity.Count / @capacity.Limit</span>
         </div>
         <div class="v2-capacity-bar" data-capacity-bar aria-hidden="true">
@@ -82,9 +87,7 @@
     </div>
 
     <div class="sr-notice sr-notice-warning" data-capacity-blocked role="alert" hidden="@(isEdit || capacity.CanSubmitNew)">
-        @(capacity.HasApproved
-            ? "Your group already has an approved proposal. New proposals are disabled for this group."
-            : "New proposals are disabled for this exact group. To resubmit a rejected proposal, edit it from the Proposals page once the group is eligible.")
+        New proposals are disabled for this group and course code. To resubmit a rejected proposal, edit it from the Proposals page once all proposals of the group are rejected.
     </div>
 
     <form class="sr-card" asp-action="@(isEdit ? "Edit" : "Submit")" asp-route-id="@(isEdit ? editing!.Id : (int?)null)" method="post"
@@ -136,29 +139,32 @@
                         <small>Optional. Add up to four group members by student ID. Start typing to find an account.</small>
                         <span asp-validation-for="CoAuthorIds" class="sr-field-error"></span>
                     </div>
-                    @if (adviserLocked)
-                    {
-                        <div class="sr-field sr-adviser-field">
-                            <label>Adviser</label>
-                            <input value="@adviserName" disabled />
-                            <small>This adviser already accepted your proposal, so it will return to the same adviser.</small>
-                            <input type="hidden" asp-for="FacultyId" />
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="sr-field sr-adviser-field">
-                            <label asp-for="FacultyId">Adviser</label>
-                            <select asp-for="FacultyId" required>
-                                <option value="">Select faculty adviser</option>
-                                @foreach (var f in faculty)
+                    <div class="sr-field sr-course-field">
+                        <label asp-for="CourseCode">Course Code <span aria-hidden="true">*</span></label>
+                        @if (courseLocked)
+                        {
+                            <input value="@editing!.CourseCode" disabled />
+                            <input type="hidden" asp-for="CourseCode" />
+                            <small>The course code of this proposal is fixed. The submission limit is counted per course code.</small>
+                        }
+                        else
+                        {
+                            <select asp-for="CourseCode" required data-course-select>
+                                <option value="">Select course code</option>
+                                @foreach (var c in courses)
                                 {
-                                    <option value="@f.Id">@f.FullName</option>
+                                    <option value="@c.Code" data-faculty="@c.FacultyName">@c.Code — @c.Title</option>
                                 }
                             </select>
-                            <span asp-validation-for="FacultyId" class="sr-field-error"></span>
-                        </div>
-                    }
+                            <small>Each course code has its own 3-submission counter for your group.</small>
+                        }
+                        <span asp-validation-for="CourseCode" class="sr-field-error"></span>
+                    </div>
+                    <div class="sr-field sr-adviser-field">
+                        <label>Assigned Adviser</label>
+                        <input value="@adviserName" disabled data-course-adviser />
+                        <small>The faculty assigned to the selected course reviews this proposal. The same adviser reviews resubmissions.</small>
+                    </div>
                 </section>
 
                 <section class="sr-upload-section" aria-labelledby="sr-upload-title">
@@ -203,6 +209,7 @@
             <dl class="sr-summary">
                 <div><dt>Title</dt><dd data-summary-title></dd></div>
                 <div><dt>Abstract</dt><dd data-summary-abstract></dd></div>
+                <div><dt>Course code</dt><dd data-summary-course></dd></div>
                 <div><dt>Members</dt><dd data-summary-members></dd></div>
                 <div><dt>Adviser</dt><dd data-summary-adviser></dd></div>
                 <div><dt>Document</dt><dd><span data-summary-file></span><small data-summary-file-size></small></dd></div>

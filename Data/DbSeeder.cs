@@ -8,13 +8,26 @@ public static class DbSeeder
     public static void Seed(AppDbContext db)
     {
         if (!db.Settings.Any())
-            db.Settings.Add(new AppSetting { TitleThreshold = 45, AbstractThreshold = 45, PdfThreshold = 30 });
+            db.Settings.Add(SimilarityLimits.CreateSettings());
 
         // Default staff test accounts: always present, with the right role and a working password.
         // MustChangePassword is false so the reported credentials open the dashboards directly.
         EnsureStaffAccount(db, "Department Admin", "ADMIN001", "admin@pup.edu.ph", "Admin@123", UserRole.Admin);
         EnsureStaffAccount(db, "Sample Faculty Adviser", "FAC001", "faculty@pup.edu.ph", "Faculty@123", UserRole.Faculty);
+        db.SaveChanges();
 
+        // Courses and their assigned faculty reviewer. The reviewer is real data, not hardcoded in controllers.
+        var faculty = db.Users.FirstOrDefault(u => u.Email == "faculty@pup.edu.ph");
+        if (faculty != null && !db.Courses.Any())
+        {
+            db.Courses.AddRange(
+                new Course { Code = "CS101", Title = "Introduction to Computing", FacultyId = faculty.Id },
+                new Course { Code = "CS102", Title = "Data Structures and Algorithms", FacultyId = faculty.Id },
+                new Course { Code = "IT201", Title = "Capstone Project 1", FacultyId = faculty.Id });
+            db.SaveChanges();
+        }
+
+        if (!db.Users.Any(u => u.Role == UserRole.Student))
         // V2: student records for Sign Up. Seed each missing student independently so upgrades
         // add newly registered test records without duplicating or overwriting existing users.
         // PROTOTYPE ONLY: replace these with your group's real PUP webmails, names and student numbers.

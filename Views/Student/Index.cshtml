@@ -1,22 +1,24 @@
 @model List<Proposal>
 @{
     ViewData["Title"] = "My Proposals";
-    var groups = (List<StudentProposalGroupViewModel>)(ViewBag.ProposalGroups ?? new List<StudentProposalGroupViewModel>());
+    var cards = (List<StudentCourseCardViewModel>)(ViewBag.StudentCourseCards ?? new List<StudentCourseCardViewModel>());
     var editableIds = (HashSet<int>)(ViewBag.EditableProposalIds ?? new HashSet<int>());
+    var archived = (List<Proposal>)(ViewBag.ArchivedProposals ?? new List<Proposal>());
+    var hasAny = cards.Count + archived.Count > 0;
 }
 <section class="v2-proposals-page">
     <header class="v2-section-head">
         <div>
             <span class="v2-eyebrow">Student workspace</span>
             <h1>My Proposals</h1>
-            <p>Track similarity checks and adviser responses for every research group you belong to.</p>
+            <p>Track your proposals per course code. An approved proposal moves to Archived Proposals and its alternatives are removed from active work.</p>
         </div>
         <div class="v2-action-row">
             <a class="v2-primary-action" asp-action="Submit">Submit new proposal</a>
         </div>
     </header>
 
-    @if (groups.Count == 0)
+    @if (!hasAny)
     {
         <div class="v2-state-panel">
             <h2>No proposals yet</h2>
@@ -29,79 +31,85 @@
     }
     else
     {
-        foreach (var group in groups)
+        @* ---------- One separate card per course code ---------- *@
+        foreach (var card in cards)
         {
+            var cap = card.Capacity;
+            var courseLabel = string.IsNullOrWhiteSpace(card.CourseCode) ? "No course" : card.CourseCode;
             <article class="v2-proposal-group">
                 <header class="v2-group-head">
                     <div>
-                        <h2>@string.Join(", ", group.Members.Select(m => m.FullName))</h2>
-                        <p>@string.Join(" · ", group.Members.Select(m => m.IdNumber))</p>
+                        <h2>@string.Join(", ", card.Members.Select(m => m.FullName))</h2>
+                        <p>@string.Join(" · ", card.Members.Select(m => m.IdNumber))</p>
                     </div>
-                    <span class="v2-counter @(group.Capacity.AtLimit ? "is-full" : "")">@group.Capacity.Count / @group.Capacity.Limit proposals</span>
+                    <span class="v2-year-pill">@courseLabel</span>
                 </header>
-
-                <div class="v2-capacity-bar" role="img" aria-label="@group.Capacity.Count of @group.Capacity.Limit proposal slots used">
-                    @for (var i = 0; i < group.Capacity.Limit; i++)
-                    {
-                        <span class="@(i < group.Capacity.Count ? "is-used" : "")"></span>
-                    }
+                <div class="v2-course-counter">
+                    <div class="v2-capacity-heading">
+                        <strong>@courseLabel</strong>
+                        <span class="v2-counter @(cap.AtLimit ? "is-full" : "")">@cap.Count / @cap.Limit proposals</span>
+                    </div>
+                    <div class="v2-capacity-bar" role="img" aria-label="@cap.Count of @cap.Limit proposal slots used for @courseLabel">
+                        @for (var i = 0; i < cap.Limit; i++)
+                        {
+                            <span class="@(i < cap.Count ? "is-used" : "")"></span>
+                        }
+                    </div>
+                    <p class="v2-capacity-message @(cap.AtLimit ? "is-warning" : "")">@cap.Message</p>
                 </div>
-                <p class="v2-capacity-message @(group.Capacity.AtLimit ? "is-warning" : "")">@group.Capacity.Message</p>
-
-                @if (group.HasApproved)
-                {
-                    <div class="v2-resubmit-notice is-approved" role="status">
-                        This research group has an approved proposal. Editing and resubmission are locked for the group.
-                    </div>
-                }
-                else if (group.CanResubmit)
-                {
-                    <div class="v2-resubmit-notice" role="status">
-                        All three adviser responses were rejected. Edit a rejected proposal below; no new slot is created.
-                    </div>
-                }
-                else if (group.RejectionCount > 0)
-                {
-                    <div class="v2-resubmit-notice" role="status">
-                        @group.RejectionCount of @group.Capacity.RequiredRejections rejections reached.
-                        A rejected proposal can be edited and resubmitted after three rejections.
-                    </div>
-                }
 
                 <div class="v2-proposal-list">
-                    @foreach (var proposal in group.Proposals)
+                    @foreach (var proposal in card.Proposals)
                     {
-                        var isLocked = group.HasApproved && proposal.Status != ProposalStatus.Approved;
-                        <div class="v2-proposal-row @(isLocked ? "is-locked" : "")">
+                        var canEdit = editableIds.Contains(proposal.Id);
+                        <div class="v2-proposal-row">
                             <div class="v2-proposal-main">
                                 <h3>@proposal.Title</h3>
-                                <p>Submitted @proposal.SubmittedAt.ToString("MMM d, yyyy h:mm tt")</p>
+                                <p>
+                                    Course @courseLabel
+                                    &middot; Submitted @proposal.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
+                                    &middot; Adviser: @(proposal.Faculty?.FullName ?? "Assigned course adviser")
+                                    &middot; Version @proposal.Version
+                                </p>
                                 <div class="v2-mini-metrics">
                                     <span class="@(proposal.FlagTitle ? "is-flagged" : "")">Title @proposal.TitlePercent.ToString("F2")%</span>
-                                    <span class="@(proposal.FlagAbstract ? "is-flagged" : "")">Abstract @proposal.AbstractPercent.ToString("F2")%</span>
+                                    <span class="@(proposal.FlagAbstract ? "is-flagged" : "")">Brief Summary @proposal.AbstractPercent.ToString("F2")%</span>
                                     <span class="@(proposal.FlagPdf ? "is-flagged" : "")">Manuscript @proposal.PdfPercent.ToString("F2")%</span>
                                 </div>
-                                @if (group.HasApproved)
+                                @if (proposal.Status == ProposalStatus.RevisionRequested)
                                 {
-                                    <p class="v2-lock-message @(proposal.Status == ProposalStatus.Approved ? "is-approved" : "")" role="status">
-                                        @(proposal.Status == ProposalStatus.Approved
-                                            ? ProposalGrouping.ApprovedProposalMessage
-                                            : ProposalGrouping.GroupLockedMessage)
+                                    <p class="v2-lock-message" role="status">
+                                        @(canEdit
+                                            ? "Your adviser selected this proposal for revision. Edit it and resubmit it for re-evaluation."
+                                            : "Your adviser requested a revision on this proposal.")
                                     </p>
+                                }
+                                else if (proposal.Status == ProposalStatus.Resubmitted)
+                                {
+                                    <p class="v2-lock-message is-approved" role="status">
+                                        Corrected version submitted. The same adviser will re-evaluate it.
+                                    </p>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(proposal.FacultyComment))
+                                {
+                                    <p class="v2-adviser-comment"><strong>Adviser comment:</strong> @proposal.FacultyComment</p>
                                 }
                             </div>
                             <div class="v2-proposal-statuses">
                                 <span class="v2-status-pill">@proposal.Status</span>
-                                <span class="v2-response-pill @(proposal.AdviserStatus == RequestStatus.Rejected ? "is-rejected" : proposal.AdviserStatus == RequestStatus.Accepted ? "is-accepted" : "")">@proposal.AdviserStatus</span>
+                                @if (proposal.Status == ProposalStatus.Resubmitted)
+                                {
+                                    <span class="v2-response-pill is-accepted">Awaiting re-evaluation</span>
+                                }
+                                @if (proposal.HasUnresolvedComments)
+                                {
+                                    <span class="v2-response-pill is-rejected">Comments open</span>
+                                }
                             </div>
                             <div class="v2-proposal-actions">
-                                @if (editableIds.Contains(proposal.Id))
+                                @if (canEdit)
                                 {
                                     <a class="v2-primary-action is-small" asp-action="Edit" asp-route-id="@proposal.Id">Edit and resubmit</a>
-                                }
-                                @if (isLocked)
-                                {
-                                    <span class="v2-locked-pill">Locked</span>
                                 }
                                 <a class="v2-secondary-action is-small" asp-action="Result" asp-route-id="@proposal.Id">View details</a>
                             </div>
@@ -110,6 +118,59 @@
                 </div>
             </article>
         }
+
+        @* ---------- Archived Proposals ---------- *@
+        <section class="v2-proposal-section is-archive" aria-labelledby="archive-title">
+            <header class="v2-proposal-section-head">
+                <h2 id="archive-title">Archived Proposals</h2>
+                <span class="v2-count-pill">@archived.Count</span>
+            </header>
+            <p class="v2-section-note">Approved proposals are preserved here permanently, with their review history and matched repository documents. Other proposals of the same group under that course code are discarded.</p>
+            @if (archived.Count == 0)
+            {
+                <div class="v2-state-panel is-compact"><p>No archived proposals yet. Approved proposals appear here automatically.</p></div>
+            }
+            else
+            {
+                <div class="v2-archive-grid">
+                    @foreach (var proposal in archived)
+                    {
+                        var canEdit = editableIds.Contains(proposal.Id);
+                        <article class="v2-archive-card">
+                            <div class="v2-archive-card-top">
+                                <span class="v2-badge is-approved">Approved</span>
+                                <span class="v2-year-pill">@(string.IsNullOrWhiteSpace(proposal.CourseCode) ? "No course" : proposal.CourseCode)</span>
+                            </div>
+                            <h3>@proposal.Title</h3>
+                            <p class="v2-archive-meta">
+                                Members: @string.Join(", ", proposal.GetAuthors().Select(a => a.FullName))
+                            </p>
+                            <p class="v2-archive-meta">
+                                Adviser: @(proposal.Faculty?.FullName ?? "Assigned course adviser")
+                                &middot; Archived @(proposal.ArchivedAt?.ToString("MMM d, yyyy") ?? "—")
+                                &middot; Version @proposal.Version
+                            </p>
+                            @if (proposal.HasUnresolvedComments)
+                            {
+                                <p class="v2-archive-comment"><strong>Corrections requested:</strong> @proposal.FacultyComment</p>
+                            }
+                            else if (!string.IsNullOrWhiteSpace(proposal.FacultyComment))
+                            {
+                                <p class="v2-archive-comment"><strong>Adviser comment:</strong> @proposal.FacultyComment</p>
+                            }
+                            <p class="v2-archive-meta">Matched documents: @(proposal.Matches?.Count ?? 0)</p>
+                            <div class="v2-proposal-actions">
+                                <a class="v2-secondary-action is-small" asp-action="Result" asp-route-id="@proposal.Id">Open archived proposal</a>
+                                @if (canEdit)
+                                {
+                                    <a class="v2-primary-action is-small" asp-action="Edit" asp-route-id="@proposal.Id">Resubmit corrections</a>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
     }
 </section>
 

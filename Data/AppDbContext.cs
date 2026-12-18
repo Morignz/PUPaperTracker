@@ -8,12 +8,15 @@ public class AppDbContext : DbContext
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<Course> Courses => Set<Course>();
     public DbSet<Proposal> Proposals => Set<Proposal>();
     public DbSet<SimilarityMatch> SimilarityMatches => Set<SimilarityMatch>();
     public DbSet<ArchivePaper> ArchivePapers => Set<ArchivePaper>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
     public DbSet<EmailOtp> EmailOtps => Set<EmailOtp>();
     public DbSet<ProposalNotification> ProposalNotifications => Set<ProposalNotification>();
+    public DbSet<ProposalVersion> ProposalVersions => Set<ProposalVersion>();
+    public DbSet<ProposalReview> ProposalReviews => Set<ProposalReview>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -34,7 +37,13 @@ public class AppDbContext : DbContext
         b.Entity<ProposalNotification>().HasIndex(n => new { n.RecipientUserId, n.IsRead, n.CreatedAt });
         b.Entity<ArchivePaper>().HasIndex(a => new { a.IsDeleted, a.ProposalId });
 
-        // Proposal points to User twice (the student who wrote it and the chosen adviser)
+        // Course points to the faculty member assigned to review its proposals
+        b.Entity<Course>()
+            .HasOne(c => c.Faculty).WithMany().HasForeignKey(c => c.FacultyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Course>().HasIndex(c => c.Code).IsUnique();
+
+        // Proposal points to User twice (the student who wrote it and the assigned adviser)
         b.Entity<Proposal>()
             .HasOne(p => p.Student).WithMany().HasForeignKey(p => p.StudentId)
             .OnDelete(DeleteBehavior.Cascade);
@@ -58,5 +67,16 @@ public class AppDbContext : DbContext
         b.Entity<ProposalNotification>()
             .HasOne<Proposal>().WithMany().HasForeignKey(n => n.ProposalId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Version history and adviser review history belong to the proposal
+        b.Entity<ProposalVersion>()
+            .HasOne(v => v.Proposal).WithMany(p => p.Versions).HasForeignKey(v => v.ProposalId)
+            .OnDelete(DeleteBehavior.Cascade);
+        b.Entity<ProposalReview>()
+            .HasOne(r => r.Proposal).WithMany(p => p.Reviews).HasForeignKey(r => r.ProposalId)
+            .OnDelete(DeleteBehavior.Cascade);
+        b.Entity<ProposalReview>()
+            .HasOne(r => r.Adviser).WithMany().HasForeignKey(r => r.AdviserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

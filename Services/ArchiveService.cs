@@ -37,7 +37,8 @@ public class ArchiveService
     // Saves the PDF, extracts its text and adds the finished paper to the archive.
     // Throws InvalidDataException when the document is not a readable text-based PDF.
     public async Task<ArchivePaper> AddPaperAsync(string title, string authors, int year, string? abstractText,
-        IFormFile pdf, int? proposalId = null)
+        IFormFile pdf, int? proposalId = null, int? submittedById = null, string? groupSignature = null,
+        string? courseCode = null)
     {
         var (storedName, text) = await _pdf.SaveAndExtractAsync(pdf);
 
@@ -49,7 +50,10 @@ public class ArchiveService
             Abstract = abstractText,
             FileName = storedName,
             ExtractedText = text,
-            ProposalId = proposalId
+            ProposalId = proposalId,
+            SubmittedById = submittedById,
+            GroupSignature = groupSignature,
+            CourseCode = courseCode
         };
 
         _db.ArchivePapers.Add(paper);

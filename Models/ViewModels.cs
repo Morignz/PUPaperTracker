@@ -33,6 +33,10 @@ public class SubmitProposalViewModel
     [Display(Name = "Co-authors (ID numbers)")]
     public string? CoAuthorIds { get; set; }
 
+    [Display(Name = "Course code")]
+    public string? CourseCode { get; set; }
+
+    // Kept for compatibility. The reviewer is the faculty member assigned to the selected course.
     [Display(Name = "Adviser / Panelist")]
     public int FacultyId { get; set; }
 
@@ -42,8 +46,19 @@ public class SubmitProposalViewModel
     // Populated from existing User records for the member chips in the V2 form.
     public List<SelectedMemberViewModel> SelectedMembers { get; set; } = new();
 
-    // V2 "Submit Capacity": filled by the controller for the exact group on the form.
+    // Available courses with their assigned faculty reviewer.
+    public List<CourseOptionViewModel> Courses { get; set; } = new();
+
+    // V2 "Submit Capacity": filled by the controller for the exact group and course code on the form.
     public GroupCapacityViewModel Capacity { get; set; } = new();
+}
+
+public class CourseOptionViewModel
+{
+    public string Code { get; set; } = "";
+    public string Title { get; set; } = "";
+    public int FacultyId { get; set; }
+    public string FacultyName { get; set; } = "";
 }
 
 public class SelectedMemberViewModel
@@ -52,9 +67,11 @@ public class SelectedMemberViewModel
     public string FullName { get; set; } = "";
 }
 
-// V2 "Submit Capacity" / "Proposal Counter Bar". The count is for one exact group of students.
+// V2 "Submit Capacity" / "Proposal Counter Bar". The count is for one exact group of students
+// and one course code. Different course codes have separate counters.
 public class GroupCapacityViewModel
 {
+    public string CourseCode { get; set; } = "";
     public int Count { get; set; }
     public int Limit { get; set; } = 3;
     public int RejectionCount { get; set; }
@@ -65,24 +82,22 @@ public class GroupCapacityViewModel
 
     public int Remaining => Math.Max(0, Limit - Count);
     public bool AtLimit => Count >= Limit;
-    // Once a group has an approved proposal, no new submission is allowed.
-    public bool CanSubmitNew => !AtLimit && !LookupFailed && !HasApproved;
-    // A group can resubmit a rejected proposal only after three rejections and before any approval.
-    public bool CanResubmit => !LookupFailed && !HasApproved && AtLimit && AllRejected;
+    // The counter is per course code. A reset counter (0/3) allows a new submission cycle.
+    public bool CanSubmitNew => !AtLimit && !LookupFailed;
+    // A rejected proposal can be resubmitted only when ALL proposals of the group are rejected.
+    public bool CanResubmit => !LookupFailed && !HasApproved && AllRejected;
 
     public string Message => LookupFailed
         ? "Group capacity is unavailable right now. Try again before submitting."
-        : HasApproved
-            ? PUPaperTracker.Helpers.ProposalGrouping.GroupLockedMessage
-            : AtLimit && AllRejected
-                ? "All three adviser responses were rejected. Edit a rejected proposal instead of creating a fourth."
-                : AtLimit
-                    ? "This research group has reached the three-proposal limit. A new proposal is disabled."
-                    : Count == 0
-                        ? "No proposal has been submitted by this group yet. Three submission slots are available."
-                        : Count == Limit - 1
-                            ? "One proposal slot is left for this research group."
-                            : $"{Remaining} proposal slots are left for this research group.";
+        : AtLimit && AllRejected
+            ? "All proposals of this group were rejected. Edit a rejected proposal instead of creating a fourth."
+            : AtLimit
+                ? $"This research group has reached the three-proposal limit for {CourseCode}. A new proposal for this course code is disabled."
+                : Count == 0
+                    ? $"No proposal has been submitted by this group for {CourseCode} yet. Three submission slots are available."
+                    : Count == Limit - 1
+                        ? $"One proposal slot is left for this research group for {CourseCode}."
+                        : $"{Remaining} proposal slots are left for this research group for {CourseCode}.";
 }
 
 public class StudentProposalGroupViewModel
@@ -100,6 +115,24 @@ public class StudentProposalGroupViewModel
     public List<Proposal> Proposals { get; set; } = new();
 }
 
+// One student proposal card: a research group under one course code.
+public class StudentCourseCardViewModel
+{
+    public string CourseCode { get; set; } = "";
+    public List<User> Members { get; set; } = new();
+    public GroupCapacityViewModel Capacity { get; set; } = new();
+    public List<Proposal> Proposals { get; set; } = new();
+}
+
+// One faculty section per course code, holding a separate card for each group / individual.
+public class FacultyCourseSectionViewModel
+{
+    public string CourseCode { get; set; } = "";
+    public string CourseTitle { get; set; } = "";
+    public List<FacultyProposalGroupViewModel> Groups { get; set; } = new();
+    public int ProposalCount => Groups.Sum(g => g.ProposalCount);
+}
+
 // V2 consolidated adviser dashboard card. Each proposal inside keeps its own status and history.
 public class FacultyProposalGroupViewModel
 {
@@ -110,6 +143,17 @@ public class FacultyProposalGroupViewModel
     public bool AllRejected { get; set; }
     public int ProposalCount => Proposals.Count;
     public bool HasPendingRequest => Proposals.Any(p => p.AdviserStatus == RequestStatus.Pending);
+}
+
+// Adviser dashboard sections. A proposal appears in exactly one section.
+public class FacultyDashboardViewModel
+{
+    public List<FacultyCourseSectionViewModel> Courses { get; set; } = new();
+    public List<FacultyProposalGroupViewModel> PendingReview { get; set; } = new();
+    public List<FacultyProposalGroupViewModel> ApprovedGroups { get; set; } = new();
+    public List<FacultyProposalGroupViewModel> ResubmitReevaluate { get; set; } = new();
+    public List<FacultyProposalGroupViewModel> Rejected { get; set; } = new();
+    public int TotalGroups => PendingReview.Count + ApprovedGroups.Count + ResubmitReevaluate.Count + Rejected.Count;
 }
 
 // V2 capstone repository page state: search, filters and one of the designed result states.
@@ -178,6 +222,8 @@ public class PaperCheckerResultViewModel
 public class PaperMatchViewModel
 {
     public string Title { get; set; } = "";
+    public int? ArchivePaperId { get; set; }
+    public bool IsRepository { get; set; }
     public double TitlePercent { get; set; }
     public double AbstractPercent { get; set; }
     public double PdfPercent { get; set; }
@@ -228,6 +274,15 @@ public class ArchiveViewModel
 
     [Display(Name = "Paper (PDF)")]
     public IFormFile? PdfFile { get; set; }
+
+    // Final paper upload: same member selector as the proposal form
+    public string? CoAuthorIds { get; set; }
+    public List<SelectedMemberViewModel> SelectedMembers { get; set; } = new();
+
+    // Duplicate warning: the student may proceed after seeing the matched papers
+    public bool DuplicateAcknowledged { get; set; }
+    public List<PaperMatchViewModel> DuplicateMatches { get; set; } = new();
+    public bool DuplicateWarningShown { get; set; }
 }
 
 // One line of the capstone repository (an archived paper or an approved proposal)

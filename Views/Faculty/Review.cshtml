@@ -7,17 +7,27 @@
     var groupHasApproved = ViewBag.GroupHasApproved == true;
     var authors = Model.GetAuthors();
     var matches = Model.Matches ?? new List<SimilarityMatch>();
-    var responseClass = Model.AdviserStatus == RequestStatus.Rejected ? "is-rejected"
-        : Model.AdviserStatus == RequestStatus.Accepted ? "is-accepted" : "";
+    var reviews = ViewBag.Reviews as List<ProposalReview> ?? new List<ProposalReview>();
+    var versions = ViewBag.Versions as List<ProposalVersion> ?? new List<ProposalVersion>();
+    var course = ViewBag.Course as Course;
+    var isReevaluation = Model.Status == ProposalStatus.Resubmitted
+        || (Model.Status == ProposalStatus.Approved && Model.HasUnresolvedComments);
+    var isFinal = Model.Status == ProposalStatus.Approved && !Model.HasUnresolvedComments;
 }
 <section class="v2-review-page">
     <header class="v2-section-head">
         <div>
-            <span class="v2-eyebrow">Proposal review</span>
+            <span class="v2-eyebrow">@(isReevaluation ? "Re-evaluate proposal" : "Proposal review")</span>
             <h1>@Model.Title</h1>
             <p>
-                Authors: @string.Join(", ", authors.Select(a => $"{a.FullName} ({a.IdNumber})"))
+                Course @(string.IsNullOrWhiteSpace(Model.CourseCode) ? "—" : Model.CourseCode)
+                @if (course != null)
+                {
+                    <text> — @course.Title</text>
+                }
+                &middot; Authors: @string.Join(", ", authors.Select(a => $"{a.FullName} ({a.IdNumber})"))
                 &middot; Submitted @Model.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
+                &middot; Version @Model.Version
             </p>
         </div>
         <div class="v2-action-row">
@@ -25,25 +35,13 @@
         </div>
     </header>
 
-    @if (Model.AdviserStatus == RequestStatus.Pending)
+    @if (isReevaluation)
     {
-        <div class="v2-review-card" style="margin-bottom:16px;">
-            <h2>Advisership request</h2>
-            <p>
-                @(Model.Student?.FullName ?? "The student") chose you as adviser / panelist. Accept to review and decide on this proposal,
-                or decline so the student can pick someone else. This decision applies only to this proposal.
-            </p>
-            <div class="v2-decision-actions">
-                <form asp-action="Respond" asp-route-id="@Model.Id" method="post">
-                    <input type="hidden" name="accept" value="true" />
-                    <button type="submit" class="v2-primary-action">Accept advisership</button>
-                </form>
-                <form asp-action="Respond" asp-route-id="@Model.Id" method="post"
-                      onsubmit="return confirm('Decline this advisership request? The student will need to choose another adviser.');">
-                    <input type="hidden" name="accept" value="false" />
-                    <button type="submit" class="v2-secondary-action is-danger">Decline request</button>
-                </form>
-            </div>
+        <div class="v2-detail-notice is-warning" role="status" style="margin-bottom:14px;">
+            <strong>Resubmit / Re-evaluate.</strong>
+            @(Model.Status == ProposalStatus.Resubmitted
+                ? "The student resubmitted this proposal after your comments. Review the corrected version and confirm that no further corrections are needed."
+                : "This approved proposal still has your open comment. The student can resubmit it for re-evaluation.")
         </div>
     }
 
@@ -52,7 +50,14 @@
             <h2>Proposal details</h2>
             <div class="v2-proposal-statuses" style="justify-items:start;grid-auto-flow:column;justify-content:start;gap:8px;margin-bottom:14px;">
                 <span class="v2-status-pill">@Model.Status</span>
-                <span class="v2-response-pill @responseClass">Adviser: @Model.AdviserStatus</span>
+                @if (Model.IsArchived)
+                {
+                    <span class="v2-badge is-approved">Archived</span>
+                }
+                @if (Model.HasUnresolvedComments)
+                {
+                    <span class="v2-response-pill is-rejected">Comments open</span>
+                }
             </div>
 
             <dl class="v2-detail-list">
@@ -107,7 +112,7 @@
             <h2 style="margin-top:20px;">Consolidated research group</h2>
             <p style="margin-top:0;">
                 This group has @groupProposals.Count proposal@(groupProposals.Count == 1 ? "" : "s") and
-                @groupCapacity.RejectionCount actual adviser rejection@(groupCapacity.RejectionCount == 1 ? "" : "s").
+                @groupCapacity.RejectionCount rejection@(groupCapacity.RejectionCount == 1 ? "" : "s").
                 Each proposal keeps its own status and history.
             </p>
             <ul class="v2-group-mini-list">
@@ -116,11 +121,16 @@
                     <li>
                         <strong>@item.Title @(item.Id == Model.Id ? "(this proposal)" : "")</strong>
                         <span>
-                            Members: @string.Join(", ", item.GetAuthors().Select(a => a.FullName))
+                            Course @(string.IsNullOrWhiteSpace(item.CourseCode) ? "—" : item.CourseCode)
+                            &middot; Members: @string.Join(", ", item.GetAuthors().Select(a => a.FullName))
                             &middot; Submitted @item.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
                         </span>
                         <span>
-                            Status: @item.Status &middot; Adviser response: @item.AdviserStatus
+                            Status: @item.Status
+                            @if (item.HasUnresolvedComments)
+                            {
+                                <text> &middot; Open comment</text>
+                            }
                             @if (item.FacultyId != Model.FacultyId && item.FacultyId != 0)
                             {
                                 <text> &middot; Assigned to another adviser</text>
@@ -130,14 +140,13 @@
                 }
             </ul>
 
-            @if (Model.Status == ProposalStatus.Approved)
+            @if (isFinal)
             {
                 <div class="v2-detail-notice is-success" role="status" style="margin-top:14px;">
-                    <strong>Approved and locked.</strong> This proposal has been approved. The approved title is final,
-                    and editing and resubmission are disabled for the whole research group. Other proposals in the group stay visible and readable.
+                    <strong>Approved and complete.</strong> No further corrections are needed. The proposal is in Approved Groups and in the student's Archived Proposals.
                 </div>
             }
-            else if (groupHasApproved)
+            else if (groupHasApproved && Model.Status != ProposalStatus.Approved)
             {
                 <div class="v2-detail-notice is-warning" role="status" style="margin-top:14px;">
                     Another proposal in this group is already approved. @ProposalGrouping.GroupLockedMessage
@@ -146,9 +155,44 @@
             else if (groupCapacity.AllRejected)
             {
                 <div class="v2-detail-notice is-warning" role="status" style="margin-top:14px;">
-                    All @ProposalGrouping.RequiredRejections adviser responses in this group were rejected.
-                    The submitting student may now edit and resubmit a rejected proposal.
+                    All proposals in this group were rejected. The submitting student may now edit and resubmit a rejected proposal.
                 </div>
+            }
+
+            @if (reviews.Count > 0)
+            {
+                <section class="v2-detail-remarks">
+                    <h3>Review history</h3>
+                    <ul class="v2-history-list">
+                        @foreach (var review in reviews)
+                        {
+                            <li>
+                                <strong>@review.Decision</strong>
+                                <span>@review.CreatedAt.ToString("MMM d, yyyy h:mm tt") · Version @review.VersionNumber · @(review.Adviser?.FullName ?? "Adviser")</span>
+                                @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                {
+                                    <p>@review.Comment</p>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (versions.Count > 0)
+            {
+                <section class="v2-detail-remarks">
+                    <h3>Previous versions</h3>
+                    <ul class="v2-history-list">
+                        @foreach (var version in versions)
+                        {
+                            <li>
+                                <strong>Version @version.VersionNumber — @version.Title</strong>
+                                <span>Submitted @version.SubmittedAt.ToString("MMM d, yyyy h:mm tt") · Status: @version.Status</span>
+                            </li>
+                        }
+                    </ul>
+                </section>
             }
         </article>
 
@@ -167,7 +211,7 @@
                             <td><span class="v2-detail-result @(Model.FlagTitle ? "is-flagged" : "is-ok")">@(Model.FlagTitle ? "Flagged" : "Within the limit")</span></td>
                         </tr>
                         <tr>
-                            <td>Abstract</td>
+                            <td>Brief Summary</td>
                             <td>@Model.AbstractPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
                             <td>@(limits != null ? limits.AbstractThreshold.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "%" : "-")</td>
                             <td><span class="v2-detail-result @(Model.FlagAbstract ? "is-flagged" : "is-ok")">@(Model.FlagAbstract ? "Flagged" : "Within the limit")</span></td>
@@ -188,7 +232,7 @@
                 </div>
             }
 
-            <h2 style="margin-top:20px;">Closest papers</h2>
+            <h2 style="margin-top:20px;">Matched documents</h2>
             @if (matches.Count == 0)
             {
                 <p class="v2-detail-empty">No similar papers were found.</p>
@@ -198,13 +242,22 @@
                 <div class="v2-detail-table-wrap">
                     <table class="v2-detail-table">
                         <thead>
-                            <tr><th>Closest papers</th><th>Source</th><th>Title</th><th>Abstract</th><th>Manuscript</th></tr>
+                            <tr><th>Closest papers</th><th>Source</th><th>Title</th><th>Brief Summary</th><th>Manuscript</th></tr>
                         </thead>
                         <tbody>
                             @foreach (var match in matches)
                             {
                                 <tr>
-                                    <td>@match.MatchedTitle</td>
+                                    <td>
+                                        @if (match.IsRepository && match.ArchivePaperId != null)
+                                        {
+                                            <a class="v2-text-action" asp-action="Details" asp-route-id="@match.ArchivePaperId">@match.MatchedTitle</a>
+                                        }
+                                        else
+                                        {
+                                            @match.MatchedTitle
+                                        }
+                                    </td>
                                     <td>@match.Source</td>
                                     <td class="@(match.TitleFlagged ? "is-flagged" : "")">@match.TitlePercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
                                     <td class="@(match.AbstractFlagged ? "is-flagged" : "")">@match.AbstractPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)%</td>
@@ -216,9 +269,9 @@
                 </div>
             }
 
-            @if (Model.AdviserStatus == RequestStatus.Accepted && Model.Status != ProposalStatus.Approved)
+            @if (!isFinal)
             {
-                <h2 style="margin-top:20px;">Your decision</h2>
+                <h2 style="margin-top:20px;">@(isReevaluation ? "Re-evaluation decision" : "Your decision")</h2>
                 <form asp-action="Review" asp-route-id="@Model.Id" method="post" class="v2-decision-form">
                     @if (Model.IsFlagged)
                     {
@@ -240,11 +293,18 @@
                     }
                     <div class="v2-form-group">
                         <label for="comment">Comment for the student</label>
-                        <textarea id="comment" name="comment" class="v2-input" rows="4">@Model.FacultyComment</textarea>
+                        <textarea id="comment" name="comment" class="v2-input" rows="4" placeholder="Leave empty when no further corrections are needed.">@Model.FacultyComment</textarea>
+                        <span class="v2-form-help">
+                            @(isReevaluation
+                                ? "Approve with an empty comment to confirm that no further corrections are needed. This completes the review and resets the group's submission counter for this course code."
+                                : "A comment on approval keeps the proposal in Resubmit / Re-evaluate so the student can correct it.")
+                        </span>
                     </div>
                     <div class="v2-decision-actions">
                         <button type="submit" name="decision" value="approve" class="v2-primary-action"
-                                onclick="return confirm('Approve this research title? Once approved, the title is final and editing and resubmission are locked for the whole research group.');">Approve</button>
+                                onclick="return confirm('Approve this research title? Only one proposal can be approved per course code.');">
+                            @(isReevaluation ? "Approve / Confirm no further corrections" : "Approve")
+                        </button>
                         <button type="submit" name="decision" value="revise" class="v2-secondary-action">Request revision</button>
                     </div>
                 </form>

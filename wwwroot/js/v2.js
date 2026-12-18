@@ -114,6 +114,7 @@
         var memberIds = capacityForm && capacityForm.querySelector('[data-selected-member-ids]');
         var capacityUrl = capacityPanel.getAttribute('data-capacity-url');
         var isEdit = capacityPanel.getAttribute('data-is-edit') === 'true';
+        var courseSelect = capacityForm && capacityForm.querySelector('[name="CourseCode"]');
         var capacitySequence = 0;
 
         var applyCapacity = function (data) {
@@ -153,7 +154,8 @@
             if (!capacityUrl || !memberIds || isEdit) return;
             var sequence = ++capacitySequence;
             var query = capacityUrl + (capacityUrl.indexOf('?') >= 0 ? '&' : '?')
-                + 'coAuthorIds=' + encodeURIComponent(memberIds.value || '');
+                + 'coAuthorIds=' + encodeURIComponent(memberIds.value || '')
+                + '&courseCode=' + encodeURIComponent(courseSelect ? courseSelect.value : '');
             fetch(query, { headers: { 'X-Requested-With': 'fetch' } })
                 .then(function (response) {
                     if (!response.ok) throw new Error('capacity lookup failed');
@@ -172,6 +174,7 @@
         };
 
         if (memberIds) memberIds.addEventListener('change', refreshCapacity);
+        if (courseSelect) courseSelect.addEventListener('change', refreshCapacity);
     }
 
     // ---------- Repository loading skeleton ----------

@@ -172,10 +172,26 @@
     }
 
     function selectedAdviser() {
-        var select = form.querySelector('select[name="FacultyId"]');
-        if (select) return select.options[select.selectedIndex].text;
+        var adviserInput = form.querySelector('[data-course-adviser]');
+        if (adviserInput) return adviserInput.value;
         var lockedAdviser = form.querySelector('.sr-adviser-field input:not([type="hidden"])');
         return lockedAdviser ? lockedAdviser.value : '';
+    }
+
+    function selectedCourse() {
+        var select = form.querySelector('select[name="CourseCode"]');
+        if (select) return select.value;
+        var locked = form.querySelector('.sr-course-field input:not([type="hidden"])');
+        return locked ? locked.value : '';
+    }
+
+    var courseSelect = form.querySelector('[data-course-select]');
+    var adviserInput = form.querySelector('[data-course-adviser]');
+    if (courseSelect && adviserInput) {
+        courseSelect.addEventListener('change', function () {
+            var option = courseSelect.options[courseSelect.selectedIndex];
+            adviserInput.value = option && option.getAttribute('data-faculty') ? option.getAttribute('data-faculty') : 'Assigned course adviser';
+        });
     }
 
     function memberSummary() {
@@ -390,6 +406,8 @@
         if (!form.reportValidity()) return;
         form.querySelector('[data-summary-title]').textContent = title.value.trim();
         form.querySelector('[data-summary-abstract]').textContent = abstractInput.value.trim() || 'No abstract provided.';
+        var courseSummary = form.querySelector('[data-summary-course]');
+        if (courseSummary) courseSummary.textContent = selectedCourse() || 'Not selected';
         form.querySelector('[data-summary-members]').textContent = memberSummary();
         form.querySelector('[data-summary-adviser]').textContent = selectedAdviser();
         entry.hidden = true;

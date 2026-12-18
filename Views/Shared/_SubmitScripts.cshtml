@@ -39,7 +39,7 @@
     // Draft saving: keeps the typed fields in this browser (one draft per student and form)
     (function () {
         var key = '@(Model)';
-        var names = ['Title', 'Abstract', 'CoAuthorIds', 'FacultyId'];
+        var names = ['Title', 'Abstract', 'CoAuthorIds', 'CourseCode'];
         var saved = {};
         try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { saved = {}; }
 
