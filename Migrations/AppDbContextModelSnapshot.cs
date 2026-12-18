@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218091926_InitialSqlServerSchema";
+    public override string LastMigrationId => "20261218145807_AlignCurrentModel";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -64,6 +64,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<string>("CourseCode")
+                    .HasColumnType("nvarchar(max)");
+
                 b.Property<string>("ExtractedText")
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
@@ -72,10 +75,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<string>("GroupSignature")
+                    .HasColumnType("nvarchar(max)");
+
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("bit");
 
                 b.Property<int?>("ProposalId")
+                    .HasColumnType("int");
+
+                b.Property<int?>("SubmittedById")
                     .HasColumnType("int");
 
                 b.Property<string>("Title")
@@ -90,6 +99,37 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("IsDeleted", "ProposalId");
 
                 b.ToTable("ArchivePapers");
+            });
+
+        modelBuilder.Entity("PUPaperTracker.Models.Course", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<int>("FacultyId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Code")
+                    .IsUnique();
+
+                b.HasIndex("FacultyId");
+
+                b.ToTable("Courses");
             });
 
         modelBuilder.Entity("PUPaperTracker.Models.EmailOtp", b =>
@@ -147,6 +187,19 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("AdviserStatus")
                     .HasColumnType("int");
 
+                b.Property<DateTime?>("ArchivedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<bool>("CommentsResolved")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("CountsTowardLimit")
+                    .HasColumnType("bit");
+
+                b.Property<string>("CourseCode")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
                 b.Property<string>("ExaminationFinding")
                     .HasColumnType("nvarchar(max)");
 
@@ -194,6 +247,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<double>("TitlePercent")
                     .HasColumnType("float");
+
+                b.Property<int>("Version")
+                    .HasColumnType("int");
 
                 b.HasKey("Id");
 
@@ -248,6 +304,92 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ProposalNotifications");
             });
 
+        modelBuilder.Entity("PUPaperTracker.Models.ProposalReview", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("AdviserId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Comment")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Decision")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Finding")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<int>("ProposalId")
+                    .HasColumnType("int");
+
+                b.Property<int>("VersionNumber")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("AdviserId");
+
+                b.HasIndex("ProposalId");
+
+                b.ToTable("ProposalReviews");
+            });
+
+        modelBuilder.Entity("PUPaperTracker.Models.ProposalVersion", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Abstract")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<DateTime>("ArchivedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("ExaminationFinding")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("FacultyComment")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<int>("ProposalId")
+                    .HasColumnType("int");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("SubmittedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<int>("VersionNumber")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProposalId");
+
+                b.ToTable("ProposalVersions");
+            });
+
         modelBuilder.Entity("PUPaperTracker.Models.SimilarityMatch", b =>
             {
                 var id = b.Property<int>("Id")
@@ -261,6 +403,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<double>("AbstractPercent")
                     .HasColumnType("float");
+
+                b.Property<int?>("ArchivePaperId")
+                    .HasColumnType("int");
+
+                b.Property<bool>("IsRepository")
+                    .HasColumnType("bit");
 
                 b.Property<string>("MatchedTitle")
                     .IsRequired()
@@ -369,6 +517,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ProposalCoAuthors");
             });
 
+        modelBuilder.Entity("PUPaperTracker.Models.Course", b =>
+            {
+                b.HasOne("PUPaperTracker.Models.User", "Faculty")
+                    .WithMany()
+                    .HasForeignKey("FacultyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Faculty");
+            });
+
         modelBuilder.Entity("PUPaperTracker.Models.Proposal", b =>
             {
                 b.HasOne("PUPaperTracker.Models.User", "Faculty")
@@ -403,6 +562,36 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("PUPaperTracker.Models.ProposalReview", b =>
+            {
+                b.HasOne("PUPaperTracker.Models.User", "Adviser")
+                    .WithMany()
+                    .HasForeignKey("AdviserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("PUPaperTracker.Models.Proposal", "Proposal")
+                    .WithMany("Reviews")
+                    .HasForeignKey("ProposalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Adviser");
+
+                b.Navigation("Proposal");
+            });
+
+        modelBuilder.Entity("PUPaperTracker.Models.ProposalVersion", b =>
+            {
+                b.HasOne("PUPaperTracker.Models.Proposal", "Proposal")
+                    .WithMany("Versions")
+                    .HasForeignKey("ProposalId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Proposal");
+            });
+
         modelBuilder.Entity("PUPaperTracker.Models.SimilarityMatch", b =>
             {
                 b.HasOne("PUPaperTracker.Models.Proposal", null)
@@ -430,6 +619,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("PUPaperTracker.Models.Proposal", b =>
             {
                 b.Navigation("Matches");
+
+                b.Navigation("Reviews");
+
+                b.Navigation("Versions");
             });
 #pragma warning restore 612, 618
     }
