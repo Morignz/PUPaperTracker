@@ -8,17 +8,7 @@
 <section class="v2-faculty-page">
     <header class="v2-section-head">
         <div>
-            <span class="v2-eyebrow">Faculty workspace</span>
             <h1>Faculty Dashboard</h1>
-            <p>
-                Proposals for the courses assigned to you, separated by course code. Inside each course code are
-                separate cards for each group. Once you approve one proposal or select one for revision, the other
-                proposals of that group under the same course code are discarded.
-            </p>
-        </div>
-        <div class="v2-action-row">
-            <a class="v2-secondary-action" asp-action="TitleCheck">Title Check</a>
-            <a class="v2-primary-action" asp-action="Repository">Capstone Repository</a>
         </div>
     </header>
 
@@ -26,17 +16,14 @@
         <article class="v2-stat-card">
             <span>Pending Review</span>
             <strong>@pendingCount</strong>
-            <small>Proposals waiting for your decision</small>
         </article>
         <article class="v2-stat-card">
             <span>Approved Groups</span>
             <strong>@approvedCount</strong>
-            <small>Approved with no open comments</small>
         </article>
         <article class="v2-stat-card">
             <span>Resubmit / Re-evaluate</span>
             <strong>@reevaluateCount</strong>
-            <small>Corrections to confirm or re-evaluate</small>
         </article>
     </div>
 
@@ -94,7 +81,7 @@
                                                     Course @(string.IsNullOrWhiteSpace(p.CourseCode) ? "—" : p.CourseCode)
                                                     &middot; Submitted @p.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
                                                     &middot; Main author: @(p.Student?.FullName ?? "Unknown")
-                                                    &middot; Members: @string.Join(", ", p.GetAuthors().Select(a => a.FullName))
+                                                    &middot; Members: @string.Join(", ", group.Members.Select(a => a.FullName))
                                                     &middot; Version @p.Version
                                                 </p>
                                                 <div class="v2-faculty-proposal-meta">

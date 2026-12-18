@@ -89,15 +89,7 @@ public class GroupCapacityViewModel
 
     public string Message => LookupFailed
         ? "Group capacity is unavailable right now. Try again before submitting."
-        : AtLimit && AllRejected
-            ? "All proposals of this group were rejected. Edit a rejected proposal instead of creating a fourth."
-            : AtLimit
-                ? $"This research group has reached the three-proposal limit for {CourseCode}. A new proposal for this course code is disabled."
-                : Count == 0
-                    ? $"No proposal has been submitted by this group for {CourseCode} yet. Three submission slots are available."
-                    : Count == Limit - 1
-                        ? $"One proposal slot is left for this research group for {CourseCode}."
-                        : $"{Remaining} proposal slots are left for this research group for {CourseCode}.";
+        : $"{Remaining} proposal slots are left for {CourseCode}.";
 }
 
 public class StudentProposalGroupViewModel
@@ -252,8 +244,8 @@ public class CreateUserViewModel
     [Required, EmailAddress, StringLength(256)]
     public string Email { get; set; } = "";
 
-    [Required, StringLength(100, MinimumLength = 6), DataType(DataType.Password), Display(Name = "Temporary password")]
-    public string Password { get; set; } = "";
+    [StringLength(100), DataType(DataType.Password), Display(Name = "Temporary password")]
+    public string? Password { get; set; }
 
     public UserRole Role { get; set; }
 }

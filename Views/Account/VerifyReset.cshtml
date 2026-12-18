@@ -8,6 +8,7 @@
 <div class="v2-center">
     <h1 class="v2-title">Check your webmail inbox</h1>
     <p class="v2-lead">We sent a 6-digit verification code to<br /><span class="v2-lead-email">@Model.Email</span></p>
+    <p class="v2-form-help">Please check junk messages if not seen in inbox.</p>
 
     <form asp-action="VerifyReset" method="post" novalidate data-otp-form>
         <input type="hidden" asp-for="Email" />

@@ -22,7 +22,8 @@
 
 <section class="sr-page" data-submit-review-page data-student-id="@userId"
          data-check-url="@Url.Action("Checker", "Student")"
-         data-search-url="@Url.Action("FindStudents", "Student")">
+         data-search-url="@Url.Action("FindStudents", "Student")"
+         data-suggested-members-url="@Url.Action("SuggestedCoAuthors", "Student")">
     <header class="sr-heading">
         <div>
             <h1>@(isEdit ? "Edit and Resubmit" : "Submit for Review")</h1>
@@ -30,16 +31,13 @@
         </div>
         @if (!isEdit)
         {
-            <a asp-controller="Dashboard" asp-action="Index">← Back to Dashboard</a>
+            <a class="v2-secondary-action" asp-controller="Student" asp-action="Index">Back to Proposals</a>
         }
     </header>
 
     @if (isEdit)
     {
-        <div class="sr-notice sr-notice-warning">
-            You are revising <strong>@editing!.Title</strong>. Update the details and document before resubmitting.
-        </div>
-        @if (!string.IsNullOrWhiteSpace(editing.FacultyComment) || !string.IsNullOrWhiteSpace(editing.ExaminationFinding))
+        @if (!string.IsNullOrWhiteSpace(editing!.FacultyComment) || !string.IsNullOrWhiteSpace(editing.ExaminationFinding))
         {
             <div class="sr-notice sr-adviser-comment">
                 <strong>Comment from your adviser / panelist@(string.IsNullOrWhiteSpace(adviserName) ? "" : " (" + adviserName + ")")</strong>
@@ -84,10 +82,6 @@
             }
         </div>
         <p data-capacity-message>@capacity.Message</p>
-    </div>
-
-    <div class="sr-notice sr-notice-warning" data-capacity-blocked role="alert" hidden="@(isEdit || capacity.CanSubmitNew)">
-        New proposals are disabled for this group and course code. To resubmit a rejected proposal, edit it from the Proposals page once all proposals of the group are rejected.
     </div>
 
     <form class="sr-card" asp-action="@(isEdit ? "Edit" : "Submit")" asp-route-id="@(isEdit ? editing!.Id : (int?)null)" method="post"
@@ -136,7 +130,6 @@
                             </div>
                             <p class="sr-member-feedback" data-member-feedback aria-live="polite"></p>
                         </div>
-                        <small>Optional. Add up to four group members by student ID. Start typing to find an account.</small>
                         <span asp-validation-for="CoAuthorIds" class="sr-field-error"></span>
                     </div>
                     <div class="sr-field sr-course-field">
@@ -145,7 +138,6 @@
                         {
                             <input value="@editing!.CourseCode" disabled />
                             <input type="hidden" asp-for="CourseCode" />
-                            <small>The course code of this proposal is fixed. The submission limit is counted per course code.</small>
                         }
                         else
                         {
@@ -156,14 +148,12 @@
                                     <option value="@c.Code" data-faculty="@c.FacultyName">@c.Code — @c.Title</option>
                                 }
                             </select>
-                            <small>Each course code has its own 3-submission counter for your group.</small>
                         }
                         <span asp-validation-for="CourseCode" class="sr-field-error"></span>
                     </div>
                     <div class="sr-field sr-adviser-field">
                         <label>Assigned Adviser</label>
                         <input value="@adviserName" disabled data-course-adviser />
-                        <small>The faculty assigned to the selected course reviews this proposal. The same adviser reviews resubmissions.</small>
                     </div>
                 </section>
 
@@ -185,10 +175,9 @@
                     </div>
                         <div class="sr-review-action">
                             <button class="sr-primary-button" type="button" data-review-details>Review Submission</button>
-                            <small>Nothing is sent until you confirm.</small>
                         </div>
                     </div>
-                    <small class="sr-help">Choose a PDF or DOCX, up to 20 MB. The checked document carries over from Paper Checker when available.</small>
+                    <small class="sr-help">Choose a PDF or DOCX, up to 20 MB.</small>
                     @if (isEdit)
                     {
                         <a class="sr-current-document" asp-controller="Document" asp-action="Download" asp-route-file="@editing!.FileName" target="_blank" rel="noopener">Open current proposal document</a>
@@ -203,9 +192,7 @@
             </div>
         </div>
 
-        <section class="sr-review-view" data-review-view hidden aria-labelledby="sr-review-title">
-            <h2 id="sr-review-title">Review your submission</h2>
-            <p class="sr-review-intro">Check every detail before you submit. Nothing has been sent yet.</p>
+        <section class="sr-review-view" data-review-view hidden>
             <dl class="sr-summary">
                 <div><dt>Title</dt><dd data-summary-title></dd></div>
                 <div><dt>Abstract</dt><dd data-summary-abstract></dd></div>
@@ -216,7 +203,7 @@
                 <div>
                     <dt>Submit capacity</dt>
                     <dd>
-                        <span data-review-capacity-count>@capacity.Count / @capacity.Limit proposals used · @capacity.Remaining slot@(capacity.Remaining == 1 ? "" : "s") remaining</span>
+                        <span data-review-capacity-count>@capacity.Count / @capacity.Limit proposals used</span>
                         <small data-review-capacity-message>@capacity.Message</small>
                     </dd>
                 </div>

@@ -120,7 +120,6 @@
         var applyCapacity = function (data) {
             var count = Number(data.count) || 0;
             var limit = Number(data.limit) || 3;
-            var remaining = data.remaining != null ? Number(data.remaining) : Math.max(0, limit - count);
             var atLimit = data.atLimit === true || count >= limit;
             var countLabel = capacityPanel.querySelector('[data-capacity-count]');
             if (countLabel) countLabel.textContent = count + ' / ' + limit;
@@ -134,8 +133,7 @@
             // Keep the review / confirmation step on the same backend count as the form panel.
             var reviewCount = document.querySelector('[data-review-capacity-count]');
             if (reviewCount) {
-                reviewCount.textContent = count + ' / ' + limit + ' proposals used \u00b7 ' + remaining
-                    + ' slot' + (remaining === 1 ? '' : 's') + ' remaining';
+                reviewCount.textContent = count + ' / ' + limit + ' proposals used';
             }
             var reviewMessage = document.querySelector('[data-review-capacity-message]');
             if (reviewMessage) reviewMessage.textContent = data.message || '';
@@ -144,8 +142,6 @@
                 if (index < limit) bar.classList.toggle('is-used', index < count);
             });
             var canSubmitNew = data.canSubmitNew === true && !atLimit;
-            var blocked = document.querySelector('[data-capacity-blocked]');
-            if (blocked) blocked.hidden = isEdit || canSubmitNew;
             var finalSubmit = capacityForm && capacityForm.querySelector('[data-final-submit]');
             if (finalSubmit) finalSubmit.disabled = !isEdit && !canSubmitNew;
         };

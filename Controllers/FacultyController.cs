@@ -52,14 +52,11 @@ public class FacultyController : Controller
             var active = group.Where(p => !discardedIds.Contains(p.Id)).ToList();
             if (active.Count == 0) continue;
 
-            var members = active.SelectMany(p => p.GetAuthors())
-                .GroupBy(a => a.Id).Select(g => g.First())
-                .OrderBy(a => a.FullName).ToList();
-
             foreach (var courseGroup in active.GroupBy(p => (p.CourseCode ?? "").ToUpperInvariant()))
             {
                 var list = courseGroup.OrderByDescending(p => p.SubmittedAt).ToList();
                 var code = list[0].CourseCode ?? "";
+                var members = ProposalGrouping.MembersForCourse(list, code);
                 var capacity = ProposalGrouping.CapacityFor(group, code);
                 var section = dashboard.Courses.FirstOrDefault(c =>
                     string.Equals(c.CourseCode, code, StringComparison.OrdinalIgnoreCase));
@@ -125,6 +122,7 @@ public class FacultyController : Controller
         ViewBag.Versions = await _db.ProposalVersions.AsNoTracking()
             .Where(v => v.ProposalId == proposal.Id)
             .OrderByDescending(v => v.VersionNumber).ToListAsync();
+        ViewBag.GroupMembers = ProposalGrouping.MembersForProposal(all, proposal);
         ViewBag.Course = await _db.Courses.AsNoTracking().Include(c => c.Faculty)
             .FirstOrDefaultAsync(c => c.Code == proposal.CourseCode);
         return View(proposal);
@@ -199,7 +197,7 @@ public class FacultyController : Controller
                     _db.ArchivePapers.Add(new ArchivePaper
                     {
                         Title = proposal.Title,
-                        Authors = string.Join(", ", proposal.GetAuthors().Select(a => a.FullName)),
+                        Authors = string.Join(", ", ProposalGrouping.MembersForProposal(all, proposal).Select(a => a.FullName)),
                         Year = DateTime.Now.Year,
                         Abstract = proposal.Abstract,
                         FileName = proposal.FileName,

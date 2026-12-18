@@ -7,7 +7,7 @@
         <div>
             <span class="v2-eyebrow">Accounts</span>
             <h1>Create User</h1>
-            <p>Give the user an ID number and a temporary password. They must change the password the first time they log in.</p>
+            <p>Add student records for students to activate through sign up. Faculty and admin accounts receive a temporary password that they must change at first login.</p>
         </div>
         <div class="v2-action-row">
             <a class="v2-secondary-action" asp-action="Users">Back to users</a>
@@ -50,12 +50,14 @@
             <span class="v2-form-help">Student webmail: <code>name@iskolarngbayan.pup.edu.ph</code>. Faculty and admin webmail: <code>name@pup.edu.ph</code>.</span>
         </div>
 
-        <div class="v2-form-group">
+        <div class="v2-form-group" data-temporary-password-section>
             <label asp-for="Password"></label>
             <input asp-for="Password" class="v2-input" autocomplete="new-password" />
             <span asp-validation-for="Password" class="v2-field-error"></span>
-            <span class="v2-form-help">At least 6 characters. The user must change it at first login.</span>
+            <span class="v2-form-help">Required for Faculty and Admin accounts; they must change it at first login.</span>
         </div>
+
+        <p class="v2-form-help" data-student-signup-note hidden>Student records are created pending. Students set their password and verify their webmail through Sign Up.</p>
 
         <div class="v2-form-actions">
             <button type="submit" class="v2-primary-action">Create account</button>
@@ -63,3 +65,27 @@
         </div>
     </form>
 </section>
+
+@section Scripts {
+    <script>
+        (() => {
+            const role = document.getElementById('Role');
+            const password = document.getElementById('Password');
+            const passwordSection = document.querySelector('[data-temporary-password-section]');
+            const studentNote = document.querySelector('[data-student-signup-note]');
+            if (!role || !password || !passwordSection || !studentNote) return;
+
+            const syncAccountSetup = () => {
+                const isStudent = role.value === '0';
+                passwordSection.hidden = isStudent;
+                studentNote.hidden = !isStudent;
+                password.disabled = isStudent;
+                password.required = !isStudent;
+                if (isStudent) password.value = '';
+            };
+
+            role.addEventListener('change', syncAccountSetup);
+            syncAccountSetup();
+        })();
+    </script>
+}

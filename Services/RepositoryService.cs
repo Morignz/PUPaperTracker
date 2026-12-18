@@ -70,7 +70,9 @@ public class RepositoryService
             if (page.Source == "archive")
                 items = items.Where(i => i.Source == "Archive").ToList();
 
-            if (page.YearFrom.HasValue)
+            if (page.YearFrom.HasValue && !page.YearTo.HasValue)
+                items = items.Where(i => i.Year == page.YearFrom.Value).ToList();
+            else if (page.YearFrom.HasValue)
                 items = items.Where(i => i.Year >= page.YearFrom.Value).ToList();
             if (page.YearTo.HasValue)
                 items = items.Where(i => i.Year <= page.YearTo.Value).ToList();

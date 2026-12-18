@@ -1,17 +1,14 @@
 @model TitleCheckViewModel
-<h2>Title Uniqueness Check</h2>
-<p class="text-muted mt-2">
-    Type a title to see how close it is to the titles in the historical archive.
-    Capital letters, typos and swapped letters are tolerated, so "MoBilE adn WbE BasdE" is read as "mobile and web based".
-</p>
-<form asp-action="TitleCheck" method="post">
-    <div class="mb-3">
-        <label asp-for="Title" class="form-label"></label>
-        <input asp-for="Title" class="form-control" />
-        <span asp-validation-for="Title" class="text-danger"></span>
-    </div>
-    <button type="submit" class="btn btn-primary">Check title</button>
-</form>
+<section class="v2-admin-page">
+    <header class="v2-section-head"><h1>Title Check</h1></header>
+    <form asp-action="TitleCheck" method="post" class="v2-form-panel">
+        <div class="v2-form-group">
+            <label asp-for="Title"></label>
+            <input asp-for="Title" class="v2-input" />
+            <span asp-validation-for="Title" class="v2-field-error"></span>
+        </div>
+        <button type="submit" class="v2-primary-action">Check title</button>
+    </form>
 
 @if (Model.Matches != null)
 {
@@ -30,3 +27,4 @@
     }
     <partial name="_TitleMatches" model="Model.Matches" />
 }
+</section>

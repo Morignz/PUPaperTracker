@@ -5,7 +5,7 @@
     var groupProposals = ViewBag.GroupProposals as List<Proposal> ?? new List<Proposal> { Model };
     var groupCapacity = ViewBag.GroupCapacity as GroupCapacityViewModel ?? new GroupCapacityViewModel();
     var groupHasApproved = ViewBag.GroupHasApproved == true;
-    var authors = Model.GetAuthors();
+    var authors = ViewBag.GroupMembers as List<User> ?? Model.GetAuthors();
     var matches = Model.Matches ?? new List<SimilarityMatch>();
     var reviews = ViewBag.Reviews as List<ProposalReview> ?? new List<ProposalReview>();
     var versions = ViewBag.Versions as List<ProposalVersion> ?? new List<ProposalVersion>();
@@ -29,9 +29,6 @@
                 &middot; Submitted @Model.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
                 &middot; Version @Model.Version
             </p>
-        </div>
-        <div class="v2-action-row">
-            <a class="v2-secondary-action" asp-action="Index">Back to dashboard</a>
         </div>
     </header>
 
@@ -88,7 +85,10 @@
                         }
                         else
                         {
-                            <a class="v2-text-action" asp-controller="Document" asp-action="Download" asp-route-file="@Model.FileName" target="_blank" rel="noopener">Open proposal document &rarr;</a>
+                            <div class="v2-document-attachment">
+                                <span class="v2-document-attachment-name">@Model.FileName</span>
+                                <a class="v2-secondary-action is-small" asp-controller="Document" asp-action="Download" asp-route-file="@Model.FileName" target="_blank" rel="noopener">Open document</a>
+                            </div>
                         }
                     </dd>
                 </div>
@@ -122,7 +122,7 @@
                         <strong>@item.Title @(item.Id == Model.Id ? "(this proposal)" : "")</strong>
                         <span>
                             Course @(string.IsNullOrWhiteSpace(item.CourseCode) ? "—" : item.CourseCode)
-                            &middot; Members: @string.Join(", ", item.GetAuthors().Select(a => a.FullName))
+                            &middot; Members: @string.Join(", ", authors.Select(a => a.FullName))
                             &middot; Submitted @item.SubmittedAt.ToString("MMM d, yyyy h:mm tt")
                         </span>
                         <span>
@@ -294,11 +294,6 @@
                     <div class="v2-form-group">
                         <label for="comment">Comment for the student</label>
                         <textarea id="comment" name="comment" class="v2-input" rows="4" placeholder="Leave empty when no further corrections are needed.">@Model.FacultyComment</textarea>
-                        <span class="v2-form-help">
-                            @(isReevaluation
-                                ? "Approve with an empty comment to confirm that no further corrections are needed. This completes the review and resets the group's submission counter for this course code."
-                                : "A comment on approval keeps the proposal in Resubmit / Re-evaluate so the student can correct it.")
-                        </span>
                     </div>
                     <div class="v2-decision-actions">
                         <button type="submit" name="decision" value="approve" class="v2-primary-action"

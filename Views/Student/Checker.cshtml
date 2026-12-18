@@ -7,7 +7,7 @@
          data-submit-url="@Url.Action("Submit", "Student")">
     <header class="pc-page-heading">
         <h1>Paper Checker</h1>
-        <p>Check your proposals for similarities against archived papers.</p>
+        <p>Check your proposals for similarities against finished papers in the Capstone Repository.</p>
     </header>
 
     <form class="pc-card" data-check-form enctype="multipart/form-data" novalidate>
@@ -85,7 +85,7 @@
             </section>
         </div>
         <footer class="pc-card-footer">
-            <div class="pc-submit-note" data-submit-note hidden>Optional. Nothing is sent until you confirm.</div>
+            <div class="pc-submit-note" data-submit-note hidden></div>
             <a class="pc-submit-link is-disabled" data-submit-review aria-disabled="true" tabindex="-1" href="@Url.Action("Submit", "Student")">Submit for review <span aria-hidden="true">→</span></a>
         </footer>
     </form>
