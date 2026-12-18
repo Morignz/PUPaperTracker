@@ -20,7 +20,22 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        // (Two users can never share an email or an ID number: the admin's create-user code checks this.)
+        // Enforce account identity uniqueness in SQL Server as well as in the controller checks.
+        b.Entity<User>().Property(u => u.Email).HasMaxLength(256).IsRequired();
+        b.Entity<User>().Property(u => u.IdNumber).HasMaxLength(20).IsRequired();
+        b.Entity<User>().HasIndex(u => u.Email).IsUnique();
+        b.Entity<User>().HasIndex(u => u.IdNumber).IsUnique();
+
+        // One outstanding verification record per email address.
+        b.Entity<EmailOtp>().Property(o => o.Email).HasMaxLength(256).IsRequired();
+        b.Entity<EmailOtp>().HasIndex(o => o.Email).IsUnique();
+
+        // Support the main student/adviser proposal lists and notification inbox queries.
+        b.Entity<Proposal>().HasIndex(p => new { p.StudentId, p.SubmittedAt });
+        b.Entity<Proposal>().HasIndex(p => new { p.FacultyId, p.AdviserStatus, p.SubmittedAt });
+        b.Entity<SimilarityMatch>().HasIndex(m => m.ProposalId);
+        b.Entity<ProposalNotification>().HasIndex(n => new { n.RecipientUserId, n.IsRead, n.CreatedAt });
+        b.Entity<ArchivePaper>().HasIndex(a => new { a.IsDeleted, a.ProposalId });
 
         // Course points to the faculty member assigned to review its proposals
         b.Entity<Course>()
@@ -46,7 +61,9 @@ public class AppDbContext : DbContext
 
         b.Entity<ProposalNotification>()
             .HasOne<User>().WithMany().HasForeignKey(n => n.RecipientUserId)
-            .OnDelete(DeleteBehavior.Cascade);
+            // Avoid a second cascade path from User through Proposal to notifications.
+            // Permanent user deletion explicitly removes that user's notifications.
+            .OnDelete(DeleteBehavior.NoAction);
         b.Entity<ProposalNotification>()
             .HasOne<Proposal>().WithMany().HasForeignKey(n => n.ProposalId)
             .OnDelete(DeleteBehavior.Cascade);
