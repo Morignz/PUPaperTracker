@@ -2,8 +2,11 @@
 @{
     ViewData["Title"] = "User Management";
     var query = ViewBag.Query as string ?? "";
-    var roleFilter = ViewBag.RoleFilter as string ?? "all";
     var total = (int)(ViewBag.TotalCount ?? Model.Count);
+    var roleFilter = ViewBag.RoleFilter as string ?? "all";
+    var studentCount = (int)(ViewBag.StudentCount ?? 0);
+    var facultyCount = (int)(ViewBag.FacultyCount ?? 0);
+    var adminCount = (int)(ViewBag.AdminCount ?? 0);
 }
 <section class="v2-admin-page">
     <header class="v2-section-head">
@@ -18,27 +21,12 @@
         </div>
     </header>
 
-    <div class="v2-filter-chips" aria-label="Filter by role">
-        <a class="v2-filter-chip @(roleFilter == "all" ? "is-active" : "")" asp-action="Users" asp-route-q="@query">All <span>@total</span></a>
-        <a class="v2-filter-chip @(roleFilter == "student" ? "is-active" : "")" asp-action="Users" asp-route-q="@query" asp-route-role="student">Students <span>@ViewBag.StudentCount</span></a>
-        <a class="v2-filter-chip @(roleFilter == "faculty" ? "is-active" : "")" asp-action="Users" asp-route-q="@query" asp-route-role="faculty">Faculty / Advisers <span>@ViewBag.FacultyCount</span></a>
-        <a class="v2-filter-chip @(roleFilter == "admin" ? "is-active" : "")" asp-action="Users" asp-route-q="@query" asp-route-role="admin">Admins <span>@ViewBag.AdminCount</span></a>
-    </div>
-
     <form method="get" class="v2-filter-bar" role="search">
+        <input type="hidden" name="role" value="@roleFilter" />
         <div class="v2-field-small">
             <label for="user-search">Search accounts</label>
             <input id="user-search" name="q" value="@query" class="v2-input" autocomplete="off"
                    placeholder="Search by name, ID number or webmail" />
-        </div>
-        <div class="v2-field-small">
-            <label for="user-role">Role</label>
-            <select id="user-role" name="role" class="v2-input">
-                <option value="all" selected="@(roleFilter == "all" ? "selected" : null)">All roles</option>
-                <option value="student" selected="@(roleFilter == "student" ? "selected" : null)">Students</option>
-                <option value="faculty" selected="@(roleFilter == "faculty" ? "selected" : null)">Faculty / Advisers</option>
-                <option value="admin" selected="@(roleFilter == "admin" ? "selected" : null)">Admins</option>
-            </select>
         </div>
         <div class="v2-filter-actions">
             <button class="v2-primary-action" type="submit">Search</button>
@@ -46,14 +34,25 @@
         </div>
     </form>
 
+    <div class="v2-filter-chips" role="tablist" aria-label="User role filters">
+        <a class="v2-filter-chip @(roleFilter == "all" ? "is-active" : "")" role="tab" aria-selected="@(roleFilter == "all")"
+           asp-action="Users" asp-route-q="@query" asp-route-role="all">All users <span>@total</span></a>
+        <a class="v2-filter-chip @(roleFilter == "student" ? "is-active" : "")" role="tab" aria-selected="@(roleFilter == "student")"
+           asp-action="Users" asp-route-q="@query" asp-route-role="student">Students <span>@studentCount</span></a>
+        <a class="v2-filter-chip @(roleFilter == "faculty" ? "is-active" : "")" role="tab" aria-selected="@(roleFilter == "faculty")"
+           asp-action="Users" asp-route-q="@query" asp-route-role="faculty">Faculty <span>@facultyCount</span></a>
+        <a class="v2-filter-chip @(roleFilter == "admin" ? "is-active" : "")" role="tab" aria-selected="@(roleFilter == "admin")"
+           asp-action="Users" asp-route-q="@query" asp-route-role="admin">Admins <span>@adminCount</span></a>
+    </div>
+
     <div class="v2-count-pill" style="display:inline-block;margin-bottom:10px;">@Model.Count of @total account@(total == 1 ? "" : "s")</div>
 
     @if (!Model.Any())
     {
         <div class="v2-state-panel">
             <h2>No accounts found</h2>
-            <p>No account matches this search or role filter.</p>
-            <a class="v2-text-action" asp-action="Users">Reset filters</a>
+            <p>No account matches this search.</p>
+            <a class="v2-text-action" asp-action="Users">Reset search</a>
         </div>
     }
     else

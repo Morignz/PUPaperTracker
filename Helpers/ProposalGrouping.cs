@@ -10,13 +10,13 @@ namespace PUPaperTracker.Helpers;
 public static class ProposalGrouping
 {
     public const int MaxGroupProposals = 3;
-    public const int RequiredRejections = 3;
+    public const int RequiredRejections = 3;   // kept for compatibility with older labels
 
     public const string GroupLockedMessage =
-        "Your group already has an approved proposal. Further editing and resubmission are no longer available.";
+        "Your group already has an approved proposal. Further editing and resubmission are no longer available for this proposal.";
 
     public const string ApprovedProposalMessage =
-        "Your proposal has been approved! Your group's proposal has been approved by the Faculty. The approved title is now final. Further editing and resubmission are disabled for this group.";
+        "Your proposal has been approved by the Faculty. It is preserved in Archived Proposals.";
 
     public static IEnumerable<int> MemberIds(Proposal proposal) =>
         proposal.CoAuthors.Select(c => c.Id).Append(proposal.StudentId).Distinct();
@@ -105,28 +105,92 @@ public static class ProposalGrouping
             ?? new List<Proposal> { target };
     }
 
-    // Only an actual adviser rejection decision counts. Approved and revision-requested
-    // proposals are separate workflow states and never count as rejections.
+    // A revision request is the rejection of a proposal. Legacy declined requests still count.
     public static bool IsAdviserRejection(Proposal proposal) =>
-        proposal.AdviserStatus == RequestStatus.Rejected
-        && proposal.Status is not (ProposalStatus.Approved or ProposalStatus.RevisionRequested);
+        proposal.Status == ProposalStatus.RevisionRequested
+        || (proposal.AdviserStatus == RequestStatus.Rejected
+            && proposal.Status is not (ProposalStatus.Approved or ProposalStatus.RevisionRequested));
 
     public static bool GroupHasApproved(IEnumerable<Proposal> group) =>
         group.Any(p => p.Status == ProposalStatus.Approved);
 
-    public static GroupCapacityViewModel CapacityFor(IReadOnlyCollection<Proposal> group)
+    // Same course code comparison, case-insensitive
+    public static bool SameCourse(Proposal proposal, string? courseCode) =>
+        !string.IsNullOrWhiteSpace(courseCode)
+        && string.Equals(proposal.CourseCode, courseCode.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    // The group's submissions for one course code that still count toward the 3-proposal limit.
+    // Archived proposals do not count after the counter was reset.
+    public static int CourseSubmissionCount(IEnumerable<Proposal> group, string? courseCode) =>
+        group.Count(p => !p.IsDeleted && p.CountsTowardLimit && SameCourse(p, courseCode));
+
+    public static bool CourseLimitReached(IEnumerable<Proposal> group, string? courseCode) =>
+        CourseSubmissionCount(group, courseCode) >= MaxGroupProposals;
+
+    // One approved proposal per course code: any other approved proposal for the same course blocks approval.
+    public static bool OtherApprovedInCourse(IEnumerable<Proposal> all, int proposalId, string? courseCode) =>
+        all.Any(p => p.Id != proposalId && !p.IsDeleted && p.Status == ProposalStatus.Approved
+            && SameCourse(p, courseCode));
+
+    // The one proposal of a group and course code that faculty has selected to proceed.
+    // Priority: an approved proposal, then a resubmitted corrected version, then a proposal with a
+    // revision request (the one with a comment first, then the latest one).
+    // When null, all open proposals for that group and course code are still in the active workflow.
+    public static Proposal? SelectedProposal(IEnumerable<Proposal> group, string? courseCode)
     {
-        var hasApproved = GroupHasApproved(group);
-        var rejectionCount = group.Count(IsAdviserRejection);
+        var course = group.Where(p => !p.IsDeleted && SameCourse(p, courseCode)).ToList();
+        if (course.Count == 0) return null;
+
+        var approved = course.Where(p => p.Status == ProposalStatus.Approved)
+            .OrderByDescending(p => p.ArchivedAt ?? p.SubmittedAt).FirstOrDefault();
+        if (approved != null) return approved;
+
+        // A corrected version that came back for re-evaluation stays the selected proposal,
+        // even when the new version is flagged for manual examination.
+        var resubmitted = course.Where(p => p.Status == ProposalStatus.Resubmitted
+                || (p.Version > 1 && !p.IsArchived))
+            .OrderByDescending(p => p.SubmittedAt).FirstOrDefault();
+        if (resubmitted != null) return resubmitted;
+
+        return course.Where(p => p.Status == ProposalStatus.RevisionRequested)
+            .OrderByDescending(p => !string.IsNullOrWhiteSpace(p.FacultyComment))
+            .ThenByDescending(p => p.SubmittedAt)
+            .FirstOrDefault();
+    }
+
+    // True when faculty has selected another proposal of the same group and course code, so this
+    // alternative is discarded from the active student and faculty interfaces.
+    public static bool IsDiscarded(Proposal proposal, IEnumerable<Proposal> group)
+    {
+        var selected = SelectedProposal(group, proposal.CourseCode);
+        return selected != null && selected.Id != proposal.Id;
+    }
+
+    // Proposals of one group and course code that are still part of the active workflow.
+    public static List<Proposal> ActiveForCourse(IEnumerable<Proposal> group, string? courseCode) =>
+        group.Where(p => !p.IsDeleted && SameCourse(p, courseCode) && !IsDiscarded(p, group)).ToList();
+
+    public static GroupCapacityViewModel CapacityFor(IReadOnlyCollection<Proposal> group, string? courseCode = null)
+    {
+        // When a course code is given, the status summary is scoped to that course code only,
+        // so an approved proposal under CS101 never affects the IT201 card of the same group.
+        var scoped = string.IsNullOrWhiteSpace(courseCode)
+            ? group.Where(p => !p.IsDeleted).ToList()
+            : group.Where(p => !p.IsDeleted && SameCourse(p, courseCode)).ToList();
+        var hasApproved = scoped.Any(p => p.Status == ProposalStatus.Approved);
+        var rejectionCount = scoped.Count(IsAdviserRejection);
+        var allRejected = scoped.Count > 0 && !hasApproved
+            && scoped.All(p => IsAdviserRejection(p));
+        var count = string.IsNullOrWhiteSpace(courseCode)
+            ? group.Count(p => !p.IsDeleted && p.CountsTowardLimit)
+            : CourseSubmissionCount(group, courseCode);
         return new GroupCapacityViewModel
         {
-            Count = group.Count,
+            CourseCode = courseCode ?? "",
+            Count = count,
             RejectionCount = rejectionCount,
             HasApproved = hasApproved,
-            AllRejected = !hasApproved
-                && group.Count >= MaxGroupProposals
-                && rejectionCount >= RequiredRejections
-                && rejectionCount == group.Count
+            AllRejected = allRejected
         };
     }
 }

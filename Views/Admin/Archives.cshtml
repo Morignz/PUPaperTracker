@@ -2,8 +2,10 @@
 @{
     ViewData["Title"] = "Archive Management";
     var query = ViewBag.Query as string ?? "";
-    var sourceFilter = ViewBag.SourceFilter as string ?? "all";
     var total = (int)(ViewBag.TotalCount ?? Model.Count);
+    var filter = ViewBag.TitleFilter as string ?? "all";
+    var uploadedCount = (int)(ViewBag.UploadedCount ?? 0);
+    var approvedCount = (int)(ViewBag.ApprovedCount ?? 0);
 }
 <section class="v2-admin-page">
     <header class="v2-section-head">
@@ -21,31 +23,27 @@
         </div>
     </header>
 
-    <div class="v2-filter-chips" aria-label="Filter by source">
-        <a class="v2-filter-chip @(sourceFilter == "all" ? "is-active" : "")" asp-action="Archives" asp-route-q="@query">All titles <span>@total</span></a>
-        <a class="v2-filter-chip @(sourceFilter == "uploaded" ? "is-active" : "")" asp-action="Archives" asp-route-q="@query" asp-route-source="uploaded">Uploaded papers</a>
-        <a class="v2-filter-chip @(sourceFilter == "approved" ? "is-active" : "")" asp-action="Archives" asp-route-q="@query" asp-route-source="approved">Approved titles</a>
-    </div>
-
     <form method="get" class="v2-filter-bar is-archive" role="search">
+        <input type="hidden" name="filter" value="@filter" />
         <div class="v2-field-small">
             <label for="archive-search">Search archive</label>
             <input id="archive-search" name="q" value="@query" class="v2-input" autocomplete="off"
                    placeholder="Search by title, author or year" />
-        </div>
-        <div class="v2-field-small">
-            <label for="archive-source">Source</label>
-            <select id="archive-source" name="source" class="v2-input">
-                <option value="all" selected="@(sourceFilter == "all" ? "selected" : null)">All titles</option>
-                <option value="uploaded" selected="@(sourceFilter == "uploaded" ? "selected" : null)">Uploaded by admin</option>
-                <option value="approved" selected="@(sourceFilter == "approved" ? "selected" : null)">Approved by adviser</option>
-            </select>
         </div>
         <div class="v2-filter-actions">
             <button class="v2-primary-action" type="submit">Search</button>
             <a class="v2-text-action" asp-action="Archives">Clear</a>
         </div>
     </form>
+
+    <div class="v2-filter-chips" role="tablist" aria-label="Archive title filters">
+        <a class="v2-filter-chip @(filter == "all" ? "is-active" : "")" role="tab" aria-selected="@(filter == "all") "
+           asp-action="Archives" asp-route-q="@query" asp-route-filter="all">All titles <span>@total</span></a>
+        <a class="v2-filter-chip @(filter == "uploaded" ? "is-active" : "")" role="tab" aria-selected="@(filter == "uploaded")"
+           asp-action="Archives" asp-route-q="@query" asp-route-filter="uploaded">Uploaded papers <span>@uploadedCount</span></a>
+        <a class="v2-filter-chip @(filter == "approved" ? "is-active" : "")" role="tab" aria-selected="@(filter == "approved")"
+           asp-action="Archives" asp-route-q="@query" asp-route-filter="approved">Approved titles <span>@approvedCount</span></a>
+    </div>
 
     @if (!Model.Any())
     {
@@ -54,7 +52,7 @@
             <p>
                 @(total == 0
                     ? "Add past papers so new proposals can be compared against them."
-                    : "No archive title matches this search or source filter.")
+                    : "No archive title matches this search.")
             </p>
             @if (total == 0)
             {
@@ -62,7 +60,7 @@
             }
             else
             {
-                <a class="v2-text-action" asp-action="Archives">Reset filters</a>
+                <a class="v2-text-action" asp-action="Archives">Reset search</a>
             }
         </div>
     }

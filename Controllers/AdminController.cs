@@ -30,7 +30,7 @@ public class AdminController : Controller
         ViewBag.Faculty = await _db.Users.CountAsync(u => u.Role == UserRole.Faculty && !u.IsDeleted);
         ViewBag.Archives = await _db.ArchivePapers.CountAsync(a => !a.IsDeleted);
         ViewBag.Proposals = await _db.Proposals.CountAsync(p => !p.IsDeleted);
-        ViewBag.Limits = await _db.Settings.AsNoTracking().FirstAsync();
+        ViewBag.Limits = SimilarityLimits.CreateSettings();
         return View();
     }
 
@@ -40,25 +40,29 @@ public class AdminController : Controller
         var all = await _db.Users.AsNoTracking().Where(u => !u.IsDeleted)
             .OrderBy(u => u.Role).ThenBy(u => u.FullName).ToListAsync();
 
+        var roleFilter = (role ?? "all").Trim().ToLowerInvariant() switch
+        {
+            "student" or "students" => "student",
+            "faculty" => "faculty",
+            "admin" or "admins" => "admin",
+            _ => "all"
+        };
+
         var query = (q ?? "").Trim();
-        var roleFilter = (role ?? "").Trim().ToLowerInvariant();
         var filtered = all.AsEnumerable();
+        filtered = roleFilter switch
+        {
+            "student" => filtered.Where(u => u.Role == UserRole.Student),
+            "faculty" => filtered.Where(u => u.Role == UserRole.Faculty),
+            "admin" => filtered.Where(u => u.Role == UserRole.Admin),
+            _ => filtered
+        };
         if (query.Length > 0)
         {
             filtered = filtered.Where(u =>
                 u.FullName.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || u.IdNumber.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || u.Email.Contains(query, StringComparison.OrdinalIgnoreCase));
-        }
-        if (roleFilter is "student" or "faculty" or "admin")
-        {
-            var parsed = roleFilter == "student" ? UserRole.Student
-                : roleFilter == "faculty" ? UserRole.Faculty : UserRole.Admin;
-            filtered = filtered.Where(u => u.Role == parsed);
-        }
-        else
-        {
-            roleFilter = "all";
         }
 
         ViewBag.Query = query;
@@ -250,14 +254,28 @@ public class AdminController : Controller
     }
 
     // ---------- Historical archive (similarity archive + uploaded finished papers) ----------
-    public async Task<IActionResult> Archives(string? q, string? source)
+    public async Task<IActionResult> Archives(string? q, string? filter)
     {
         var all = await _db.ArchivePapers.AsNoTracking().Where(a => !a.IsDeleted)
             .OrderByDescending(a => a.Year).ThenBy(a => a.Title).ToListAsync();
 
+        var titleFilter = (filter ?? "all").Trim().ToLowerInvariant() switch
+        {
+            "uploaded" or "papers" => "uploaded",
+            "approved" or "titles" => "approved",
+            _ => "all"
+        };
+
         var query = (q ?? "").Trim();
-        var sourceFilter = (source ?? "").Trim().ToLowerInvariant();
         var filtered = all.AsEnumerable();
+        // All titles: uploaded complete papers + approved proposals. Uploaded: complete papers only.
+        // Approved: approved titles / proposals only.
+        filtered = titleFilter switch
+        {
+            "uploaded" => filtered.Where(a => a.ProposalId == null),
+            "approved" => filtered.Where(a => a.ProposalId != null),
+            _ => filtered
+        };
         if (query.Length > 0)
         {
             filtered = filtered.Where(a =>
@@ -265,15 +283,11 @@ public class AdminController : Controller
                 || a.Authors.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || a.Year.ToString().Contains(query));
         }
-        if (sourceFilter == "uploaded")
-            filtered = filtered.Where(a => a.ProposalId == null);
-        else if (sourceFilter == "approved")
-            filtered = filtered.Where(a => a.ProposalId != null);
-        else
-            sourceFilter = "all";
 
         ViewBag.Query = query;
-        ViewBag.SourceFilter = sourceFilter;
+        ViewBag.TitleFilter = titleFilter;
+        ViewBag.UploadedCount = all.Count(a => a.ProposalId == null);
+        ViewBag.ApprovedCount = all.Count(a => a.ProposalId != null);
         ViewBag.TotalCount = all.Count;
         ViewBag.DeletedCount = await _db.ArchivePapers.CountAsync(a => a.IsDeleted);
         return View(filtered.ToList());
@@ -384,31 +398,4 @@ public class AdminController : Controller
         if (proposal != null) proposal.IsDeleted = deleted;
     }
 
-    // ---------- Maximum allowed similarity (title, abstract, full manuscript) ----------
-    [HttpGet]
-    public async Task<IActionResult> Settings()
-    {
-        var limits = await _db.Settings.AsNoTracking().FirstAsync();
-        return View(new ThresholdsViewModel
-        {
-            TitleThreshold = limits.TitleThreshold,
-            AbstractThreshold = limits.AbstractThreshold,
-            PdfThreshold = limits.PdfThreshold
-        });
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Settings(ThresholdsViewModel model)
-    {
-        if (!ModelState.IsValid) return View(model);
-
-        var limits = await _db.Settings.FirstAsync();
-        limits.TitleThreshold = model.TitleThreshold;
-        limits.AbstractThreshold = model.AbstractThreshold;
-        limits.PdfThreshold = model.PdfThreshold;
-        await _db.SaveChangesAsync();
-
-        TempData["Success"] = "The maximum allowed similarity was saved.";
-        return RedirectToAction(nameof(Index));
-    }
 }

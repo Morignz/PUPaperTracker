@@ -59,7 +59,7 @@
         checkButton.disabled = busy || !ready;
         if (busy) checkHint.textContent = 'Checking your paper against the archive...';
         else if (!title.value.trim()) checkHint.textContent = 'Enter a title to enable Check Paper.';
-        else if (!abstractInput.value.trim()) checkHint.textContent = 'Enter an abstract to enable Check Paper.';
+        else if (!abstractInput.value.trim()) checkHint.textContent = 'Enter a brief summary to enable Check Paper.';
         else if (!fileInput.files.length) checkHint.textContent = 'Upload a PDF or DOCX file before checking.';
         else checkHint.textContent = '';
     }
@@ -118,7 +118,7 @@
         breakdown.replaceChildren();
         [
             { name: 'Title', score: data.titlePercent, threshold: data.titleThreshold, flagged: data.titleFlagged },
-            { name: 'Abstract', score: data.abstractPercent, threshold: data.abstractThreshold, flagged: data.abstractFlagged },
+            { name: 'Brief Summary', score: data.abstractPercent, threshold: data.abstractThreshold, flagged: data.abstractFlagged },
             { name: 'Full Manuscript', score: data.pdfPercent, threshold: data.pdfThreshold, flagged: data.pdfFlagged }
         ].forEach(function (metric) {
             var item = document.createElement('article');
@@ -149,7 +149,19 @@
         form.querySelector('[data-matches-wrap]').hidden = items.length === 0;
         items.forEach(function (match) {
             var row = document.createElement('tr');
-            [match.title, formatPercent(match.titlePercent), formatPercent(match.abstractPercent), formatPercent(match.pdfPercent)]
+            var titleCell = document.createElement('td');
+            if (match.isRepository && match.archivePaperId) {
+                var link = document.createElement('a');
+                link.href = '/Student/Details/' + encodeURIComponent(match.archivePaperId);
+                link.textContent = match.title;
+                link.className = 'pc-match-link';
+                link.title = 'Open the matched repository record';
+                titleCell.append(link);
+            } else {
+                titleCell.textContent = match.title;
+            }
+            row.append(titleCell);
+            [formatPercent(match.titlePercent), formatPercent(match.abstractPercent), formatPercent(match.pdfPercent)]
                 .forEach(function (value) {
                     var cell = document.createElement('td');
                     cell.textContent = value;
@@ -227,7 +239,7 @@
         event.preventDefault();
         clearErrors();
         if (!title.value.trim()) setError('title', 'Enter a paper title.');
-        if (!abstractInput.value.trim()) setError('abstract', 'Enter your research abstract.');
+        if (!abstractInput.value.trim()) setError('abstract', 'Enter your brief summary.');
         if (!fileInput.files.length) setError('file', 'Upload a PDF or DOCX file before checking.');
         if (!title.value.trim() || !abstractInput.value.trim() || !fileInput.files.length || busy) return;
 

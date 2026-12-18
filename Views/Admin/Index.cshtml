@@ -7,7 +7,7 @@
         <div>
             <span class="v2-eyebrow">Department admin</span>
             <h1>Admin Dashboard</h1>
-            <p>Manage accounts, the historical archive, and the similarity limits used for every paper check.</p>
+            <p>Manage accounts and the historical archive. Similarity limits are fixed in the backend.</p>
         </div>
         <div class="v2-action-row">
             <a class="v2-primary-action" asp-action="CreateUser">Create user</a>
@@ -58,9 +58,7 @@
                 <strong>@(limits.PdfThreshold)%</strong>
             </div>
         </div>
-        <div class="v2-form-actions">
-            <a class="v2-secondary-action" asp-action="Settings">Change similarity limits</a>
-        </div>
+        <p class="v2-detail-note">These limits are fixed in the backend and cannot be changed from the Admin interface.</p>
     </div>
 
     <div class="v2-info-panel">
