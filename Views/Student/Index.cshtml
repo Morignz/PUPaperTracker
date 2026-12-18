@@ -1,62 +1,123 @@
 @model List<Proposal>
 @{
-    ViewData["Title"] = "Student Portal";
-    var me = User.GetUserId();
+    ViewData["Title"] = "My Proposals";
+    var groups = (List<StudentProposalGroupViewModel>)(ViewBag.ProposalGroups ?? new List<StudentProposalGroupViewModel>());
+    var editableIds = (HashSet<int>)(ViewBag.EditableProposalIds ?? new HashSet<int>());
 }
-<h2>Student Portal</h2>
-<div class="my-3">
-    <a class="btn btn-primary" asp-action="Submit">Submit new proposal</a>
-    <a class="btn btn-outline-primary" asp-action="TitleCheck">Title uniqueness check</a>
-    <a class="btn btn-outline-primary" asp-action="Repository">Search repository</a>
-</div>
+<section class="v2-proposals-page">
+    <header class="v2-section-head">
+        <div>
+            <span class="v2-eyebrow">Student workspace</span>
+            <h1>My Proposals</h1>
+            <p>Track similarity checks and adviser responses for every research group you belong to.</p>
+        </div>
+        <div class="v2-action-row">
+            <a class="v2-primary-action" asp-action="Submit">Submit new proposal</a>
+        </div>
+    </header>
 
-<h4>My proposals</h4>
-@if (!Model.Any())
-{
-    <p class="text-muted">You have not submitted any proposal yet.</p>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table align-middle">
-            <thead>
-                <tr>
-                    <th>ID numbers</th><th>Authors</th><th>Title</th><th>Submitted</th><th>Similarity checks</th>
-                    <th>Status</th><th>Adviser / Panelist</th><th>Adviser response</th><th></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var p in Model)
+    @if (groups.Count == 0)
+    {
+        <div class="v2-state-panel">
+            <h2>No proposals yet</h2>
+            <p>Run Paper Checker first, then submit your research proposal to a faculty adviser.</p>
+            <div class="v2-action-row is-centered">
+                <a class="v2-primary-action" asp-action="Checker">Open Paper Checker</a>
+                <a class="v2-secondary-action" asp-action="Submit">Submit a proposal</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        foreach (var group in groups)
+        {
+            <article class="v2-proposal-group">
+                <header class="v2-group-head">
+                    <div>
+                        <h2>@string.Join(", ", group.Members.Select(m => m.FullName))</h2>
+                        <p>@string.Join(" · ", group.Members.Select(m => m.IdNumber))</p>
+                    </div>
+                    <span class="v2-counter @(group.Capacity.AtLimit ? "is-full" : "")">@group.Capacity.Count / @group.Capacity.Limit proposals</span>
+                </header>
+
+                <div class="v2-capacity-bar" role="img" aria-label="@group.Capacity.Count of @group.Capacity.Limit proposal slots used">
+                    @for (var i = 0; i < group.Capacity.Limit; i++)
+                    {
+                        <span class="@(i < group.Capacity.Count ? "is-used" : "")"></span>
+                    }
+                </div>
+                <p class="v2-capacity-message @(group.Capacity.AtLimit ? "is-warning" : "")">@group.Capacity.Message</p>
+
+                @if (group.HasApproved)
                 {
-                    <tr>
-                        <td><partial name="_AuthorIds" model="p" /></td>
-                        <td><partial name="_AuthorNames" model="p" /></td>
-                        <td>@p.Title</td>
-                        <td class="text-nowrap">@p.SubmittedAt.ToString("yyyy-MM-dd HH:mm")</td>
-                        <td><partial name="_SimilarityBadges" model="p" /></td>
-                        <td><partial name="_StatusBadge" model="p.Status" /></td>
-                        <td>@p.Faculty?.FullName</td>
-                        <td>@p.AdviserStatus</td>
-                        <td class="text-nowrap">
-                            @if (p.CanBeRevised && p.StudentId == me)
-                            {
-                                <a class="btn btn-warning btn-sm" asp-action="Edit" asp-route-id="@p.Id">Edit and resubmit</a>
-                            }
-                            else
-                            {
-                                <a class="btn btn-outline-primary btn-sm" asp-action="Result" asp-route-id="@p.Id">View</a>
-                            }
-                        </td>
-                    </tr>
+                    <div class="v2-resubmit-notice is-approved" role="status">
+                        Your group already has an approved proposal. All other proposals in this group are locked and cannot be edited or resubmitted.
+                    </div>
                 }
-            </tbody>
-        </table>
-    </div>
-}
+                else if (group.CanResubmit)
+                {
+                    <div class="v2-resubmit-notice" role="status">
+                        All three adviser responses were rejected. Edit a rejected proposal below; no new slot is created.
+                    </div>
+                }
+                else if (group.RejectionCount > 0)
+                {
+                    <div class="v2-resubmit-notice" role="status">
+                        @group.RejectionCount of @group.Capacity.RequiredRejections rejections reached.
+                        A rejected proposal can be edited and resubmitted after three rejections.
+                    </div>
+                }
+
+                <div class="v2-proposal-list">
+                    @foreach (var proposal in group.Proposals)
+                    {
+                        var isLocked = group.HasApproved && proposal.Status != ProposalStatus.Approved;
+                        <div class="v2-proposal-row @(isLocked ? "is-locked" : "")">
+                            <div class="v2-proposal-main">
+                                <h3>@proposal.Title</h3>
+                                <p>Submitted @proposal.SubmittedAt.ToString("MMM d, yyyy h:mm tt")</p>
+                                <div class="v2-mini-metrics">
+                                    <span class="@(proposal.FlagTitle ? "is-flagged" : "")">Title @proposal.TitlePercent.ToString("F2")%</span>
+                                    <span class="@(proposal.FlagAbstract ? "is-flagged" : "")">Abstract @proposal.AbstractPercent.ToString("F2")%</span>
+                                    <span class="@(proposal.FlagPdf ? "is-flagged" : "")">Manuscript @proposal.PdfPercent.ToString("F2")%</span>
+                                </div>
+                            </div>
+                            <div class="v2-proposal-statuses">
+                                <span class="v2-status-pill">@proposal.Status</span>
+                                <span class="v2-response-pill @(proposal.AdviserStatus == RequestStatus.Rejected ? "is-rejected" : proposal.AdviserStatus == RequestStatus.Accepted ? "is-accepted" : "")">@proposal.AdviserStatus</span>
+                            </div>
+                            <div class="v2-proposal-actions">
+                                @if (editableIds.Contains(proposal.Id))
+                                {
+                                    <a class="v2-primary-action is-small" asp-action="Edit" asp-route-id="@proposal.Id">Edit and resubmit</a>
+                                }
+                                @if (isLocked)
+                                {
+                                    <span class="v2-locked-pill">Locked</span>
+                                }
+                                <a class="v2-secondary-action is-small" asp-action="Result" asp-route-id="@proposal.Id">View details</a>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </article>
+        }
+    }
+</section>
 
 @if (TempData["ClearDraftKey"] is string draftKey)
 {
     <script>
         try { localStorage.removeItem('@(draftKey)'); } catch (e) { }
+    </script>
+}
+
+@if (TempData["ClearReviewFileStudentId"] is string reviewFileStudentId)
+{
+    <script src="~/js/review-file-transfer.js" asp-append-version="true"></script>
+    <script>
+        if (window.pupReviewFileTransfer) {
+            window.pupReviewFileTransfer.remove('@(reviewFileStudentId)').catch(function () { });
+        }
     </script>
 }

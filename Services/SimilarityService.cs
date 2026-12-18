@@ -128,6 +128,6 @@ public class SimilarityService
         foreach (var phrase in mine)
             if (other.Contains(phrase)) shared++;
 
-        return Math.Round(shared * 100.0 / mine.Count, 1);
+        return shared * 100.0 / mine.Count;
     }
 }

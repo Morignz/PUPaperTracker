@@ -51,7 +51,9 @@ builder.Services.AddScoped<PdfTextService>();
 builder.Services.AddSingleton<ArchiveCache>();
 builder.Services.AddScoped<SimilarityService>();
 builder.Services.AddScoped<RepositoryService>();
+builder.Services.AddScoped<ArchiveService>();
 builder.Services.AddScoped<EmailService>();
+builder.Services.AddScoped<OtpService>();   // V2: email verification codes
 
 var app = builder.Build();
 
@@ -62,6 +64,18 @@ using (var scope = app.Services.CreateScope())
     DbSeeder.Seed(db);
     DbSeeder.ClearUploads(app.Environment.WebRootPath);
 }
+
+// Uploaded documents are private: the static file middleware must never serve /uploads directly.
+// Authorized access goes through DocumentController/Download instead.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/uploads", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next();
+});
 
 app.UseStaticFiles();
 app.UseRouting();

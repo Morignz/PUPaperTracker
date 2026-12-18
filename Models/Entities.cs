@@ -51,6 +51,10 @@ public class User
     // "Deleted" accounts sit in the Deleted users list until the admin restores or permanently removes them
     public bool IsDeleted { get; set; }
 
+    // V2: false for a student record that has not finished Sign Up (no password yet, webmail not confirmed by OTP).
+    // Defaults to true so accounts made by the admin and the seeded admin / faculty keep working as before.
+    public bool IsEmailVerified { get; set; } = true;
+
     public UserRole Role { get; set; }
 }
 
@@ -115,6 +119,20 @@ public class Proposal
     public RequestStatus AdviserStatus { get; set; } = RequestStatus.Pending;
 
     public List<SimilarityMatch> Matches { get; set; } = new();
+}
+
+// Adviser updates are recorded for every author who can access the proposal.
+public class ProposalNotification
+{
+    public int Id { get; set; }
+    public int RecipientUserId { get; set; }
+    public int ProposalId { get; set; }
+    public string ProposalTitle { get; set; } = "";
+    public string AdviserName { get; set; } = "";
+    public string UpdateText { get; set; } = "";
+    public string? Remarks { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public bool IsRead { get; set; }
 }
 
 // One row of the "closest papers" list shown after a proposal is checked

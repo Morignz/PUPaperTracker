@@ -47,7 +47,7 @@ else
                         <td class="text-nowrap">
                             @if (!string.IsNullOrEmpty(a.FileName))
                             {
-                                <a class="btn btn-outline-primary btn-sm" href="~/uploads/@a.FileName" target="_blank">Open PDF</a>
+                                <a class="btn btn-outline-primary btn-sm" asp-controller="Document" asp-action="Download" asp-route-file="@a.FileName" target="_blank" rel="noopener">Open PDF</a>
                             }
                             <form asp-action="DeleteArchive" asp-route-id="@a.Id" method="post" class="d-inline"
                                   onsubmit="return confirm('Move this title to Deleted titles? It will leave the repository and the similarity checks. If it is an approved title, the proposal of the student is hidden too. You can restore it later.');">
